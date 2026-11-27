@@ -1,0 +1,149 @@
+---
+title: Iteration
+description: Python's for loop walks over things rather than counting. Meet range, enumerate, zip and while, and learn when the best loop is no loop at all.
+runs: browser
+examples: iteration
+steps:
+  - { id: v1, title: Repeat a character, kind: make-it-pass }
+  - { id: v2, title: Repeat without a loop, kind: refactor }
+  - { id: v3, title: Number some lines, kind: make-it-pass }
+  - { id: v4, title: Pair names with scores, kind: make-it-pass }
+  - { id: v5, title: Count Collatz steps, kind: make-it-pass }
+---
+
+import Callout from "@site/components/Callout.astro";
+import ExampleCode from "@site/components/ExampleCode.astro";
+import Exercise from "@site/components/Exercise.astro";
+
+If you come from a C-like language, you probably think of a loop as a counter: start at zero, stop at some limit, add one each time. Python's `for` loop works differently. It doesn't count; it **walks over** things, handing you each item in turn. Lists, strings, files, the keys of a dictionary: anything you can walk over is called an **iterable**, and `for` works with all of them the same way.
+
+This chapter builds a small module, `loops.py`, one function at a time. Along the way you'll meet the handful of tools that cover nearly every loop you'll write, and one important lesson: in Python, the best loop is often no loop at all.
+
+## Repeating a character
+
+Start with a test for a function that repeats a character a number of times:
+
+<ExampleCode file="iteration/v1/test_loops.py" />
+
+The second test covers the edge: repeating zero times should give an empty string, not an error.
+
+When you just need to do something a number of times, `range` provides the numbers:
+
+<ExampleCode file="iteration/v1/loops.py" />
+
+`range(times)` gives `0, 1, 2…` up to but not including `times`, so the loop body runs exactly `times` times. `range(0)` gives nothing at all, so the zero case needs no special handling.
+
+We never use the number itself, so it's named `_`. That's a Python convention, not a keyword: a variable called `_` tells readers "I have to put a name here, but I don't care about the value".
+
+<Exercise title="Repeat a character" dir="iteration/v1" starterCode={"# Write repeat() here, using a for loop.\n"} />
+
+## The best loop is no loop
+
+That works, and it's how you'd write it in many languages. But Python can multiply a string by a number:
+
+<ExampleCode file="iteration/v2/loops.py" />
+
+`"ab" * 3` is `"ababab"`, and `"a" * 0` is `""`. Lists work the same way, as you saw when splitting the bill in [Numbers](/python/numbers/). The tests don't change, so this is a refactor, and the tests prove it's a safe one.
+
+This is a pattern you'll see throughout the book. Before writing a loop, ask whether Python already has an operator, a built-in function or a method that does the job. It usually does, and it's usually clearer and faster than the loop.
+
+<Exercise title="Repeat without a loop" dir="iteration/v2" starter="iteration/v1/loops.py" kind="refactor" />
+
+## Numbering lines
+
+Next, a function that numbers lines of text, starting at 1:
+
+<ExampleCode file="iteration/v3/test_loops.py" lines="12-17" />
+
+Here you need each item *and* its position. If you've written loops in other languages, you might reach for this:
+
+```py
+for i in range(len(lines)):
+    numbered.append(f"{i + 1}. {lines[i]}")
+```
+
+It works, but it's counting and then indexing, which is exactly what Python's `for` is designed to save you from. The idiomatic tool is `enumerate`, which hands you the position and the item together:
+
+<ExampleCode file="iteration/v3/loops.py" lines="5-9" />
+
+`for number, line in enumerate(...)` unpacks each `(position, item)` pair into two names, and `start=1` makes the count begin at 1 instead of 0. There's no indexing and no `+ 1`, so there's nothing to get wrong.
+
+Notice that `numbered = []` has no type hint. mypy works out from the `append` calls below it that it's a `list[str]`, so you don't need to say so.
+
+Building a list with `append` in a loop is common enough that Python has a shorter form for it, the **list comprehension**. It's the subject of the next chapter, so keep this loop for now.
+
+<Exercise title="Number some lines" dir="iteration/v3" starter="iteration/v2/loops.py" />
+
+## Walking two lists at once
+
+Now a scoreboard: one list of names, one of scores, and a line for each player. The tests:
+
+<ExampleCode file="iteration/v4/test_loops.py" lines="22-28" />
+
+The second test is about what should happen when the lists don't match. With two names and one score, someone's score is missing, and quietly leaving that player off the board would hide a bug. So the test says the function must **raise** a `ValueError`. `pytest.raises` checks exactly that: the code inside the `with` block must raise that exception, with a message that matches `"shorter"`. You'll learn exceptions properly in their own chapter.
+
+`zip` walks several iterables side by side, handing you one item from each:
+
+<ExampleCode file="iteration/v4/loops.py" lines="12-16" />
+
+By default, `zip` stops at the end of the shortest input, silently. Leave out `strict=True` and the first test passes, but the second one doesn't:
+
+```txt
+E       Failed: DID NOT RAISE <class 'ValueError'>
+```
+
+With `strict=True`, `zip` raises `ValueError: zip() argument 2 is shorter than argument 1` instead. Your linter knows about this trap too. ruff's `B` rules flag any `zip` without an explicit choice:
+
+```txt
+loops.py:14:24: B905 `zip()` without an explicit `strict=` parameter
+```
+
+If you really do want to stop at the shortest list, write `strict=False` so the next reader knows it's deliberate.
+
+<Exercise title="Pair names with scores" dir="iteration/v4" starter="iteration/v3/loops.py" />
+
+## While loops
+
+`for` is for walking over something. When you don't know in advance how many times you'll go round, because you're waiting for a condition to change, use `while`.
+
+The Collatz sequence is a classic example. Start with any positive whole number. If it's even, halve it; if it's odd, triple it and add one. Repeat until you reach 1. Nobody has proved that every number gets there, but every number anyone has tried does. Here are tests for a function that counts the steps:
+
+<ExampleCode file="iteration/v5/test_loops.py" lines="31-40" />
+
+And a `while` loop that counts them:
+
+<ExampleCode file="iteration/v5/loops.py" lines="19-25" />
+
+The middle line is a **conditional expression**: `a if condition else b` gives `a` when the condition is true, and `b` otherwise. It's Python's version of the `?:` operator, written in the order you'd say it aloud. Use it for short choices like this one; when either side gets long, a plain `if` statement reads better.
+
+Notice `n // 2`, not `n / 2`. If you use `/`, something interesting happens: all the tests still pass, because `6 / 2` is `3.0`, which compares equal to `3`, and the loop ends at `1.0`. But mypy notices that `n` has quietly turned into a `float`:
+
+```txt
+loops.py:22: error: Incompatible types in assignment (expression has type "float | int", variable has type "int")  [assignment]
+```
+
+Passing tests aren't the whole story. This is exactly why the book runs mypy alongside pytest: the code was right by accident.
+
+<Callout kind="caution" title="Make sure the loop ends">
+A `while` loop runs until its condition is false, so something in the body must eventually make it false. Here, every step moves `n` towards 1. Forget the `steps += 1` and you only get a wrong answer; forget to change `n` and the loop never ends. The exercises stop any run after 10 seconds, so try it, safely.
+</Callout>
+
+<Exercise title="Count Collatz steps" dir="iteration/v5" starter="iteration/v4/loops.py" />
+
+<Callout title="Loops can have an else">
+Python's `for` and `while` can take an `else` block, which runs when the loop finishes without hitting a `break`. It's occasionally handy for searches, but many Python developers find it confusing to read. Returning from inside the loop as soon as you find what you're looking for is usually clearer.
+</Callout>
+
+## Wrapping up
+
+- Python's `for` walks over any iterable: lists, strings, files, ranges and more. It doesn't count.
+- `range(n)` gives `0` up to `n - 1` for doing something `n` times; name an unused loop variable `_`.
+- Before writing a loop, look for an operator or built-in that does the job: `"a" * 5` beats a loop that builds a string.
+- `enumerate` gives you each item with its position. Prefer it to `range(len(...))` and indexing.
+- `zip` walks several iterables side by side. Pass `strict=True` when they must be the same length, which is most of the time.
+- `while` loops until a condition changes. Make sure something in the body changes it.
+- `a if condition else b` is a conditional expression, good for short choices.
+- `pytest.raises` tests that code raises an exception.
+- Tests and mypy catch different mistakes. Run both.
+
+Next: [Sequences](/python/sequences/), where lists get the comprehensions they deserve.

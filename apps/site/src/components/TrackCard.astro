@@ -1,0 +1,22 @@
+---
+import { tileClass, type Track } from "@site/lib/tracks";
+
+interface Props {
+  track: Track;
+}
+
+const { track } = Astro.props;
+const ready = track.data.status === "ready";
+const Tag = ready ? "a" : "div";
+---
+
+<Tag class:list={["lwt-track-card", { "lwt-track-card--planned": !ready }]} href={ready ? `/${track.id}/` : undefined}>
+  <div class="lwt-track-card__top">
+    <span class={`lwt-tile ${tileClass(track.id)}`} aria-hidden="true">{track.data.mark}</span>
+    <span class:list={["lwt-badge", ready ? "lwt-badge--ready" : "lwt-badge--planned"]}>
+      {ready ? "First chapters ready" : "Planned"}
+    </span>
+  </div>
+  <span class="lwt-track-card__name">{track.data.name}</span>
+  <span class="lwt-track-card__blurb">{track.data.blurb}</span>
+</Tag>

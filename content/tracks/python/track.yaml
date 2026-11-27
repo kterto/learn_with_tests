@@ -1,0 +1,60 @@
+# The Python track. This file is the single source for the track page's
+# curriculum, the chapter sidebar and previous/next links. A chapter listed
+# here with no matching file in chapters/ shows as "Coming soon".
+id: python
+name: Python
+title: Learn Python with Tests
+mark: Py
+kind: language
+status: ready
+blurb: Idiomatic, typed, tested Python 3.14 with pytest, mypy and ruff.
+description: >-
+  For programmers who already know another language and want to write Python
+  the way experienced Python developers do: idiomatic, typed and well tested.
+tools: [Python 3.14, pytest, mypy --strict, ruff, uv]
+setup: |-
+  uv init --python 3.14 hello
+  cd hello
+  uv add --dev pytest mypy ruff
+parts:
+  - id: fundamentals
+    title: Fundamentals
+    blurb: One small problem per chapter, and the parts of the language it needs.
+    chapters:
+      - { slug: setup, title: Setup, topics: "uv, pyproject.toml, pytest, mypy and ruff", runs: local }
+      - { slug: hello-world, title: "Hello, World", topics: "Functions, type hints, f-strings, constants, defaults", runs: browser }
+      - { slug: numbers, title: Numbers, topics: "int, float and Decimal; integer division; doctests", runs: browser }
+      - { slug: iteration, title: Iteration, topics: "for, range, enumerate and zip", runs: browser }
+      - { slug: sequences, title: Sequences, topics: "Lists, tuples, slicing, unpacking, comprehensions", runs: browser }
+      - { slug: dictionaries-and-sets, title: Dictionaries and sets, topics: "dict, set, defaultdict and Counter", runs: browser }
+      - { slug: classes, title: Classes and dataclasses, topics: "Dunder methods, properties, immutability", runs: browser }
+      - { slug: protocols, title: Protocols and duck typing, topics: "typing.Protocol and abstract base classes", runs: browser }
+      - { slug: exceptions, title: Errors and exceptions, topics: "EAFP, custom exceptions, pytest.raises", runs: browser }
+      - { slug: generators, title: Iterators and generators, topics: "yield, lazy pipelines, itertools", runs: browser }
+      - { slug: context-managers, title: Context managers, topics: "with and contextlib", runs: browser }
+      - { slug: decorators, title: Closures and decorators, topics: "functools.wraps and lru_cache", runs: browser }
+      - { slug: test-doubles, title: Test doubles, topics: "Fakes, mocks, monkeypatch, and when not to mock", runs: browser }
+      - { slug: fixtures, title: Fixtures, topics: "pytest fixtures, scopes and tmp_path", runs: browser }
+      - { slug: pattern-matching, title: Pattern matching, topics: "match statements and enums", runs: browser }
+      - { slug: typing, title: Generics and advanced typing, topics: "TypeVar, TypedDict and Literal", runs: browser }
+      - { slug: files, title: Files and paths, topics: "pathlib, JSON and CSV", runs: browser }
+      - { slug: property-based-testing, title: Property-based testing, topics: Hypothesis, runs: browser }
+      - { slug: concurrency, title: Concurrency, topics: "Threads, processes and asyncio", runs: local }
+      - { slug: packaging, title: Modules and packaging, topics: "Imports, project layout, publishing", runs: partial }
+  - id: build-an-app
+    title: Build an application
+    blurb: Grow one application from nothing, using only the standard library.
+    chapters:
+      - { slug: wsgi, title: A web app with WSGI, topics: "Request handlers as plain, testable functions", runs: browser }
+      - { slug: json-and-routing, title: JSON and routing, topics: "Encoding, decoding and dispatching requests", runs: browser }
+      - { slug: sqlite, title: Persistence with sqlite3, topics: "Storing data, and testing code that does", runs: browser }
+      - { slug: cli, title: A command-line interface, topics: "argparse, sharing the domain with the web app", runs: partial }
+      - { slug: time, title: Time and scheduling, topics: "datetime, and controlling time in tests", runs: browser }
+      - { slug: async, title: Async and WebSockets, topics: "An asyncio version of the application", runs: local }
+  - id: testing-craft
+    title: Testing craft
+    blurb: Short chapters on writing tests that keep helping as code grows.
+    chapters:
+      - { slug: without-mocks, title: Working without mocks, topics: "Fakes and real collaborators over mocks", runs: browser }
+      - { slug: acceptance-tests, title: Acceptance tests, topics: "Testing the system from the outside", runs: partial }
+      - { slug: refactoring, title: Refactoring safely, topics: "Small steps with the tests watching", runs: browser }

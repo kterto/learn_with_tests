@@ -1,0 +1,219 @@
+---
+title: Numbers
+description: Integers that never overflow, division that floors, floats that can't count money, and Decimal that can. Plus doctests, Python's examples that double as tests.
+runs: browser
+examples: numbers
+steps:
+  - { id: v1, title: Add two numbers, kind: make-it-pass }
+  - { id: v2, title: Split a bill fairly, kind: make-it-pass }
+  - { id: v3, title: Convert amounts to cents, kind: make-it-pass }
+  - { id: v4, title: Add a tip, rounding half up, kind: make-it-pass }
+  - { id: v5, title: Name the rounding rule, kind: refactor }
+---
+
+import Callout from "@site/components/Callout.astro";
+import ExampleCode from "@site/components/ExampleCode.astro";
+import Exercise from "@site/components/Exercise.astro";
+
+Numbers look like the least surprising part of any language. In Python they're mostly pleasant: integers never overflow, and arithmetic reads like arithmetic. But there are a few places where Python does something you might not expect, and money is where those places hurt.
+
+So this chapter builds something small and real: the arithmetic for splitting a restaurant bill. Along the way you'll meet Python's number types, its division operators, and **doctests**, a way of writing examples in your documentation that pytest runs as tests.
+
+## Adding two numbers
+
+Start where everyone starts. Here's a test for a function that adds two integers:
+
+<ExampleCode file="numbers/v1/test_adder.py" />
+
+Run it and pytest stops before any test runs, because there's no `adder` module yet. Make the test pass with the smallest thing that could work:
+
+<ExampleCode file="numbers/v1/adder.py" />
+
+Python's `int` has no size limit. There's no 32-bit or 64-bit version to choose, and no overflow: `2 ** 100` is just `1267650600228229401496703205376`. Integers grow as large as your memory allows, so for whole numbers you never have to think about it.
+
+### Examples that are also tests
+
+Look at the docstring. The lines starting with `>>>` are written exactly as they'd appear in Python's interactive prompt: the call, then the result it prints. This is a **doctest**. It's documentation first: anyone reading `add`, or running `help(add)`, sees how to use it. But because your `pyproject.toml` asks pytest for `--doctest-modules`, pytest also runs it and checks the output matches.
+
+That means the example in your documentation can never quietly go out of date. If the example and the code disagree (here, a docstring claiming `add(2, 2)` is `5`), pytest reports it like any other failing test, naming the docstring's line:
+
+```txt
+004 >>> add(2, 2)
+Expected:
+    5
+Got:
+    4
+
+FAILED adder.py::adder.add
+```
+
+Doctests are good for short, illustrative examples: one or two calls that show what a function is for. Keep the thorough checking in your test functions, where you have names, `assert` and pytest's detailed failure messages.
+
+<Exercise title="Add two numbers" dir="numbers/v1" starterCode={"# Write add() here, with a docstring example.\n"} />
+
+Try writing a wrong doctest on purpose (say the result is `5`) and run the tests to see it fail.
+
+## Splitting a bill
+
+Now the real problem. Three friends split a bill of $10.00. Each owes $3.33 and a third of a cent, which nobody can pay. Somebody has to pay $3.34, and the total has to come to exactly $10.00.
+
+Notice the test talks about **cents**, as whole numbers. That's deliberate, and the next section explains why. Here are the tests, each a rule the function must follow:
+
+<ExampleCode file="numbers/v2/test_bill.py" />
+
+### Python's two divisions
+
+Python has two division operators, and they always behave the same way, whatever numbers you give them:
+
+- `/` is **true division**. It always returns a `float`, even when the result is whole: `10 / 5` is `2.0`, and `7 / 2` is `3.5`.
+- `//` is **floor division**. It returns the result rounded *down*, and stays an `int` when both sides are ints: `7 // 2` is `3`.
+
+The partner of `//` is `%`, the remainder: `7 % 3` is `1`. When you need both, `divmod` returns them together: `divmod(1000, 3)` is `(333, 1)`.
+
+<Callout kind="caution" title="Floor means down, even for negative numbers">
+`//` rounds towards negative infinity, not towards zero, so `-7 // 2` is `-4`, not `-3`. And `%` takes the sign of the divisor: `-7 % 2` is `1`. Many other languages truncate towards zero instead. If you divide negative numbers, check what you actually want.
+</Callout>
+
+### The obvious version
+
+The obvious answer gives everyone `total // people`:
+
+```py
+def split_bill(total_cents: int, people: int) -> list[int]:
+    return [total_cents // people] * people
+```
+
+Two of the three tests fail, and they say exactly why:
+
+```txt
+E       assert [333, 333, 333] == [334, 333, 333]
+E         At index 0 diff: 333 != 334
+
+E       assert 1000 == 1001
+E        +  where 1000 = sum([250, 250, 250, 250])
+```
+
+The leftover cent has disappeared. That third test, `test_never_loses_a_cent`, is the one that matters most. Rather than checking one example, it states a rule that must always hold: the shares add up to the total. Tests like that catch mistakes you didn't think to write an example for.
+
+### A fair version
+
+Use `divmod` to get both the share and what's left over, then give one extra cent to the first `leftover` people:
+
+<ExampleCode file="numbers/v2/bill.py" />
+
+Two small pieces of syntax are doing a lot here. `share, leftover = divmod(...)` unpacks the pair `divmod` returns into two names at once. And `[share + 1] * leftover` makes a list by repeating one item: `[334] * 1` is `[334]`, and `[333] * 2` is `[333, 333]`. Adding two lists joins them. You'll see much more of both in the chapter on sequences.
+
+<Exercise title="Split a bill fairly" dir="numbers/v2" starterCode={"# Write split_bill() here.\n"} />
+
+## Why cents?
+
+Why not just use dollars, as `10.00`? Because of `float`.
+
+A `float` stores numbers in binary, and most decimal fractions have no exact binary form, just as one third has no exact decimal form. So floats are very close approximations:
+
+```py
+>>> 0.1 + 0.2
+0.30000000000000004
+>>> 0.1 + 0.2 == 0.3
+False
+```
+
+That's not a Python bug. Every language that uses standard floating point behaves this way. Floats are the right tool for measurements and science, where tiny errors don't matter and speed does. For money, tiny errors are exactly what matters.
+
+### Reading amounts
+
+Prices arrive as text: from a form, a file or a receipt. Here's a function to turn `"12.34"` into `1234` cents, with two tests:
+
+<ExampleCode file="numbers/v3/test_bill.py" lines="16-21" />
+
+The obvious implementation converts the text to a float and multiplies by 100:
+
+```py
+def to_cents(amount: str) -> int:
+    return int(float(amount) * 100)
+```
+
+The first test passes. The second one doesn't:
+
+```txt
+E       AssertionError: assert 28 == 29
+E        +  where 28 = to_cents('0.29')
+```
+
+`0.29` as a float is a hair under 0.29, so `0.29 * 100` is `28.999999999999996`, and `int` chops off the fraction. A customer just lost a cent. This is precisely the bug that the test's name promised to catch.
+
+### Decimal
+
+The standard library's `decimal` module does arithmetic the way you learned it at school, in base ten, exactly:
+
+<ExampleCode file="numbers/v3/bill.py" lines="1-10" />
+
+`Decimal("0.29") * 100` is exactly `29.00`, so `int` gives `29`.
+
+Notice that the `Decimal` is made from a **string**. Making one from a float copies the float's error along with it: `Decimal(12.34)` is `12.339999999999999857891452847979962825775146484375`. Always build a `Decimal` from text or from an `int`, never from a float.
+
+<Exercise title="Convert amounts to cents" dir="numbers/v3" starter="numbers/v2/bill.py" />
+
+## Rounding
+
+Last feature: a tip. `add_tip(1000, 15)` should add 15% of $10.00 and return `1150`. Tips rarely come to a whole number of cents, so the function has to round. The tests:
+
+<ExampleCode file="numbers/v4/test_bill.py" lines="24-29" />
+
+Python has a built-in `round`, and this looks like its job:
+
+```py
+def add_tip(total_cents: int, percent: int) -> int:
+    return total_cents + round(total_cents * percent / 100)
+```
+
+The first test passes. The second one doesn't:
+
+```txt
+E       assert 1184 == 1185
+E        +  where 1184 = add_tip(1030, 15)
+```
+
+15% of 1030 cents is 154.5, and `round(154.5)` is `154`, not `155`. Python's `round` uses **round half to even**, sometimes called banker's rounding: exact halves go to the nearest even number. So `round(2.5)` is `2`, `round(3.5)` is `4`, and `round(0.5)` is `0`. Over many roundings, this keeps totals from drifting upwards, which is why statistics and accounting systems use it. But it's not what a customer expects on a restaurant bill.
+
+`Decimal` lets you say which rule you want. `quantize` rounds to a given precision (here `Decimal(1)`, meaning whole units), and `rounding` picks the rule:
+
+<ExampleCode file="numbers/v4/bill.py" lines="1-20" ins={[1, { range: "13-20" }]} />
+
+`ROUND_HALF_UP` is the rule most people know: halves go up. The module has the others too, from `ROUND_HALF_EVEN` (what `round` does) to `ROUND_FLOOR`.
+
+<Exercise title="Add a tip, rounding half up" dir="numbers/v4" starter="numbers/v3/bill.py" />
+
+## Tidying up
+
+The tests pass, so now the code can be made clearer without changing what it does. Two things stand out. The `100` in `to_cents` is a magic number. And the rounding line in `add_tip` is the most important decision in the module, but it reads as plumbing. Let's name both:
+
+<ExampleCode file="numbers/v5/bill.py" />
+
+- `CENTS_PER_UNIT` says what `100` means, and `Final` stops anyone reassigning it, as in [Hello, World](/python/hello-world/).
+- `_round_half_up` gives the rounding rule a name. The underscore says it's internal to the module, and it sits after the public functions that use it, so the module reads top to bottom.
+- A module docstring says what the whole file is for.
+
+The tests haven't changed, and they still pass: that's what makes it a refactor.
+
+<Exercise title="Name the rounding rule" dir="numbers/v5" starter="numbers/v4/bill.py" kind="refactor" />
+
+## Wrapping up
+
+### Python's numbers
+
+- `int` has no size limit and never overflows.
+- `/` always gives a `float`; `//` floors and keeps ints as ints; `%` is the remainder; `divmod` gives both.
+- Floor division rounds towards negative infinity, so negative numbers need care.
+- `float` is binary and approximate. Use it for measurements, never for money.
+- `Decimal` is exact base-ten arithmetic. Build it from strings or ints, never from floats.
+- `round` rounds halves to even. For any other rule, use `Decimal.quantize` with the rounding you mean.
+- For money, work in whole cents as `int`, and use `Decimal` at the edges, where text comes in and rounding happens.
+
+### Testing
+
+- Doctests put runnable examples in your docstrings, so your documentation can't go stale. Keep them short; keep the thorough tests in test functions.
+- A test can state a rule rather than an example: "the shares always add up to the total". Rules like that catch mistakes you didn't think of. The chapter on property-based testing takes this idea much further.
+- Each wrong-but-obvious implementation in this chapter was caught by a test written before the code. That's the point of writing them first.
+
+Next up: iteration.

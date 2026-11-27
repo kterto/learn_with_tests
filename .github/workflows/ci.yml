@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python-examples:
+    name: Python examples
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v10
+      - name: Install Python and tools
+        run: uv sync --locked
+      - name: Test, type-check and lint every example version
+        run: uv run python tooling/validate_examples.py
+      - name: Check the repo's own Python
+        run: |
+          uv run ruff check tooling packages/runner-python/src
+          uv run ruff format --check tooling packages/runner-python/src
+          uv run mypy --strict tooling packages/runner-python/src
+
+  site:
+    name: Site and runners
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type-check
+        run: npm run typecheck
+      - name: Run the browser harness in Pyodide
+        run: npm run test:runners
+      - name: Build the site
+        run: npm run build

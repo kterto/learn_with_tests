@@ -1,0 +1,34 @@
+---
+import RunChip from "@site/components/RunChip.astro";
+import type { OutlineChapter } from "@site/lib/tracks";
+
+interface Props {
+  chapter: OutlineChapter;
+}
+
+const { chapter } = Astro.props;
+---
+
+<li class="lwt-chapter-row">
+  <span class="lwt-chapter-row__num">{chapter.number}</span>
+  <div class="lwt-chapter-row__main">
+    {
+      chapter.href ? (
+        <a class="lwt-chapter-row__title" href={chapter.href}>{chapter.title}</a>
+      ) : (
+        <span class="lwt-chapter-row__title lwt-chapter-row__title--planned">{chapter.title}</span>
+      )
+    }
+    <span class="lwt-chapter-row__topics">{chapter.topics}</span>
+  </div>
+  <RunChip runs={chapter.runs} />
+  {
+    chapter.href ? (
+      <span class="lwt-chapter-row__status" data-chapter-status={chapter.slug}>
+        {chapter.entry!.data.steps.length > 0 ? `${chapter.entry!.data.steps.length} steps` : "Reading"}
+      </span>
+    ) : (
+      <span class="lwt-chapter-row__status">Coming soon</span>
+    )
+  }
+</li>

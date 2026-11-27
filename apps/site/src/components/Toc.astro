@@ -1,0 +1,56 @@
+---
+/** The chapter's sections, with the one being read highlighted. */
+import type { MarkdownHeading } from "astro";
+import { REPOSITORY_URL } from "@site/site.config";
+
+interface Props {
+  headings: MarkdownHeading[];
+  sourcePath: string;
+}
+
+const { headings, sourcePath } = Astro.props;
+const sections = headings.filter((heading) => heading.depth === 2 || heading.depth === 3);
+---
+
+<aside class="chapter-toc" aria-label="On this page">
+  <p class="eyebrow">On this page</p>
+  <ol>
+    {
+      sections.map((heading) => (
+        <li class={`depth-${heading.depth}`}>
+          <a href={`#${heading.slug}`}>{heading.text}</a>
+        </li>
+      ))
+    }
+  </ol>
+  <p style="margin-top: var(--space-5)"><a href={`${REPOSITORY_URL}/edit/main/${sourcePath}`}>Suggest an edit</a></p>
+</aside>
+
+<script>
+  const links = new Map(
+    [...document.querySelectorAll<HTMLAnchorElement>(".chapter-toc a[href^='#']")].map((link) => [
+      decodeURIComponent(link.hash.slice(1)),
+      link,
+    ]),
+  );
+  const headings = [...links.keys()]
+    .map((id) => document.getElementById(id))
+    .filter((heading): heading is HTMLElement => heading !== null);
+
+  function update(): void {
+    const line = window.innerHeight * 0.25;
+    let current = headings[0];
+    for (const heading of headings) {
+      if (heading.getBoundingClientRect().top <= line) current = heading;
+    }
+    for (const [id, link] of links) {
+      if (current && id === current.id) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }
+
+  if (headings.length > 0) {
+    update();
+    document.addEventListener("scroll", update, { passive: true });
+  }
+</script>

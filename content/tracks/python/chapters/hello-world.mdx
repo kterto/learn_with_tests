@@ -1,0 +1,319 @@
+---
+title: Hello, World
+description: Write your first Python function test-first, and meet pytest, type hints, f-strings and Python's naming conventions along the way.
+runs: browser
+examples: hello_world
+steps:
+  - { id: v1, title: Say hello, kind: make-it-pass }
+  - { id: v2, title: Greet someone by name, kind: make-it-pass }
+  - { id: v3, title: Name the greeting prefix, kind: refactor }
+  - { id: v4, title: Greet the world when the name is empty, kind: make-it-pass }
+  - { id: v5, title: Say hello in Spanish, kind: make-it-pass }
+  - { id: v6, title: Say hello in French, kind: make-it-pass }
+  - { id: v7, title: Replace the elif chain with a lookup, kind: refactor }
+---
+
+import Callout from "@site/components/Callout.astro";
+import ExampleCode from "@site/components/ExampleCode.astro";
+import Exercise from "@site/components/Exercise.astro";
+
+It's tradition for your first program in a new language to be Hello, World. In Python, it's famously short:
+
+```py
+print("Hello, world")
+```
+
+One line, no ceremony. That's lovely for a script, but we're here to write code that's tested, so let's do it properly. By the end of this chapter you'll have written a small, typed, tested function, and you'll have met the tools and habits that the rest of the book relies on.
+
+<Callout title="Before you start">
+To follow along on your machine, set up a project first: [Setup](/python/setup/) takes about ten minutes. If you'd rather stay in the browser for now, skip it. Every exercise below runs on the page.
+</Callout>
+
+## How it works
+
+Make a file called `hello.py`:
+
+<ExampleCode file="hello_world/v1/hello.py" />
+
+Run it with `uv run hello.py` (or `python hello.py`) and you'll see `Hello, world`.
+
+There are two things going on here that you'll see in almost every Python module.
+
+First, the greeting and the printing are separate. `hello` *returns* the string; something else decides to print it. Printing is a side effect, and side effects are awkward to test. A function that returns a value is easy to test: call it, check the result. Keeping the "domain" (building a greeting) apart from the outside world (writing to the terminal) is a habit worth forming now, and it'll matter much more in later chapters.
+
+Second, that `if __name__ == "__main__":` line. Every module has a `__name__`. When you run a file directly, Python sets it to `"__main__"`; when another module *imports* the file, it's set to the module's name, `"hello"`. So the guarded block runs only when you run the file as a program, and importing `hello` (as our tests are about to do) has no side effects. Get used to seeing it: it's how Python modules say "here's what happens if you run me".
+
+The `-> str` after the parentheses is a **type hint**. It says `hello` returns a string. We'll come back to what that buys you shortly.
+
+## How to test
+
+Now make `test_hello.py` next to it:
+
+<ExampleCode file="hello_world/v1/test_hello.py" />
+
+Run `uv run pytest` and you should see:
+
+```txt
+1 passed in 0.01s
+```
+
+Notice what isn't there. There's no test class to inherit from, no `assertEqual`, and nothing imported from pytest. A pytest test is a plain function, and a check is a plain `assert`.
+
+That works because pytest rewrites `assert` statements as it loads your tests, so when one fails it can show you exactly what each side was. Change `"Hello, world"` in the test to `"Hello, Python"` and run it again:
+
+```txt
+    assert hello() == "Hello, Python"
+E   AssertionError: assert 'Hello, world' == 'Hello, Python'
+E
+E     - Hello, Python
+E     + Hello, world
+```
+
+You get both values and a diff, for free. Put the test back the way it was.
+
+### The rules of a pytest test
+
+- Test files are named `test_something.py` (or `something_test.py`).
+- Test functions start with `test_`.
+- Checks are plain `assert` statements.
+
+That's it. pytest finds files and functions that follow those names and runs them. Everything else is a normal Python module, so your tests import the code they're testing like any other code does: `from hello import hello`.
+
+Now it's your turn. This editor starts empty; the test is in the other tab.
+
+<Exercise
+  title="Say hello"
+  dir="hello_world/v1"
+  starterCode={"# Write a hello() function that makes the test pass.\n"}
+/>
+
+Run it before writing anything. pytest can't even import `hello`, and it tells you so. That counts as a failing test, and reading the message is the first step to fixing it.
+
+### Type hints and mypy
+
+Python doesn't check type hints when your code runs. `hello` would happily run if you said it returned an `int`. Hints are checked by a separate tool, a type checker, and this book uses **mypy** in strict mode:
+
+```sh
+uv run mypy --strict .
+```
+
+In strict mode, every function needs hints, tests included. That's why the test is annotated `-> None`: it returns nothing. It feels like a little extra typing now, and it'll catch real mistakes in the very next section.
+
+From here on, **a mypy error counts as a failing test.** Run both, every time.
+
+## Hello, YOU
+
+Now that we have a test, we can change the software with some confidence. Let's write the next feature *test-first*: we write the test that describes what we want, watch it fail, and only then write the code.
+
+The new requirement: `hello` should greet a specific person.
+
+<ExampleCode file="hello_world/v2/test_hello.py" title="test_hello.py" ins={[5]} />
+
+Run the tests:
+
+```txt
+E   TypeError: hello() takes 0 positional arguments but 1 was given
+```
+
+In a compiled language, the compiler would stop you before the test ran. Python finds out at run time instead. mypy would have caught it sooner:
+
+```txt
+test_hello.py:5: error: Too many arguments for "hello"  [call-arg]
+```
+
+This is one of the reasons we run mypy all the time: it gives you back the early warnings a compiler would.
+
+Here's the discipline that matters most in this chapter. Fix the *error* first, but don't fix the *test* yet. Change `hello` so it accepts a name and still returns `"Hello, world"`, then run the tests again:
+
+```txt
+E   AssertionError: assert 'Hello, world' == 'Hello, Chris'
+```
+
+Now the test is failing for the right reason, and the message is clear. Seeing that proves the test can fail and that it tells you something useful when it does. A test you've never seen fail might be passing by accident.
+
+Now make it pass:
+
+<ExampleCode file="hello_world/v2/hello.py" ins={[1, 2, 6]} />
+
+That `f"Hello, {name}"` is an **f-string**: prefix a string with `f` and anything in braces is evaluated and inserted. You'll see older code use `"Hello, %s" % name` or `"Hello, {}".format(name)`, and both still work, but f-strings are the modern, readable choice.
+
+Notice line 6 changed too. Once `hello` needs a name, `print(hello())` in the main block is wrong, and pytest never runs that block, so the tests stay green regardless. mypy is what catches it.
+
+<Exercise title="Greet someone by name" dir="hello_world/v2" starter="hello_world/v1/hello.py" />
+
+When the tests pass and mypy is happy, this is a good moment to commit. Small, working steps are easy to come back to.
+
+## Constants
+
+The `"Hello, "` in the middle of `hello` is a magic string. Let's give it a name.
+
+Python has no `const` keyword. Instead, it has a convention: a module-level name in `UPPER_SNAKE_CASE` is a constant, and other Python developers won't reassign it. To make that a rule rather than a promise, annotate it with `typing.Final`, and mypy will reject any code that reassigns it.
+
+<ExampleCode file="hello_world/v3/hello.py" ins={[1, 3, 7]} />
+
+This is a **refactor**: the behaviour doesn't change, so the tests don't either. Make the change, and run the tests to prove nothing broke.
+
+<Exercise
+  title="Name the greeting prefix"
+  dir="hello_world/v3"
+  starter="hello_world/v2/hello.py"
+  kind="refactor"
+/>
+
+<Callout title="Naming in Python">
+Python's naming conventions come from [PEP 8](https://peps.python.org/pep-0008/), the community style guide, and nearly all Python code follows them:
+
+- `snake_case` for functions, variables and modules.
+- `UPPER_SNAKE_CASE` for constants.
+- `PascalCase` for classes.
+- A leading underscore, like `_helper`, for things that are internal to a module.
+
+ruff checks these for you, so you'll rarely need to think about them.
+</Callout>
+
+## Hello, world... again
+
+Next requirement: if `hello` gets an empty string, it should greet the whole world and return `"Hello, World"`.
+
+Start with a failing test. We now have two behaviours to describe, so each gets its own test, and each test's name says what it checks:
+
+<ExampleCode file="hello_world/v4/test_hello.py" ins={[4, 8, 9]} />
+
+Test names in Python are snake_case sentences. They read well in pytest's output, especially with `pytest -v`, where they become a list of what your code does.
+
+Run the tests and check the failure is the one you expect:
+
+```txt
+E   AssertionError: assert 'Hello, ' == 'Hello, World'
+```
+
+Now make it pass:
+
+<ExampleCode file="hello_world/v4/hello.py" ins={[7, 8]} />
+
+`if not name` relies on **truthiness**. In a condition, empty strings, `0`, `None` and empty collections all count as false, and almost everything else counts as true. PEP 8 recommends `if not name` over `if name == ""` for exactly this kind of check, and you'll see it everywhere.
+
+<Exercise
+  title="Greet the world when the name is empty"
+  dir="hello_world/v4"
+  starter="hello_world/v3/hello.py"
+/>
+
+<Callout title="You don't need assertion helpers">
+In some languages you'd now write a helper like `assert_correct_message(got, want)` so that failures print something readable. pytest already shows both values and a diff for any `assert`, so you don't need one. Keep your tests flat and obvious: a reader should understand a test without jumping to another function.
+</Callout>
+
+### Back to the discipline
+
+The cycle you just went through is the whole of test-driven development:
+
+1. Write a test for the behaviour you want.
+2. Run it and watch it fail, and check the failure message makes sense.
+3. Write the smallest amount of code that makes it pass.
+4. Refactor, with the tests keeping you honest.
+
+It can feel slow at first. It's what lets you take small, safe steps, and that's what makes you fast once your code grows.
+
+## Keep going! More requirements
+
+Our users want greetings in Spanish. `hello` takes a second argument, the language, and when it's `"Spanish"` the greeting starts with `"Hola, "` instead of `"Hello, "`.
+
+Here's the new test:
+
+<ExampleCode file="hello_world/v5/test_hello.py" ins={[12, 13]} />
+
+Two things to notice.
+
+The new test passes the language as a **keyword argument**: `language="Spanish"`. Python lets you name arguments at the call site, and for arguments like this one, a string or a flag whose meaning isn't obvious from its value, naming it makes the call read like a sentence.
+
+The older tests still call `hello("Chris")`, without a language. We don't want to change them, because English should be what you get when you don't ask for anything else. A **default value** does exactly that:
+
+<ExampleCode file="hello_world/v5/hello.py" ins={[3, 5, 8, 11, 12]} />
+
+Run the tests: the Spanish test fails first, then passes once the code is in.
+
+<Callout kind="caution" title="Defaults are evaluated once">
+Python evaluates a default value once, when the function is defined, not on every call. For strings and numbers that doesn't matter, because they can't be changed. For a list or a dict it matters a lot: every call shares the same object. Never write `def add(item, items=[])`; use `items: list[str] | None = None` and create the list inside the function. We'll come back to this in the chapter on classes.
+</Callout>
+
+<Exercise title="Say hello in Spanish" dir="hello_world/v5" starter="hello_world/v4/hello.py" />
+
+## French
+
+Now add French: `hello("Lauren", language="French")` should return `"Bonjour, Lauren"`.
+
+Try this one before reading on. The test is in the second tab. Run it, watch it fail, and make it pass.
+
+<Exercise title="Say hello in French" dir="hello_world/v6" starter="hello_world/v5/hello.py" />
+
+Here's one way to do it:
+
+<ExampleCode file="hello_world/v6/hello.py" ins={[4, 7, 14, 15, 16, 17, 18, 20]} />
+
+It works, and it's honest code. It's also starting to get repetitive: every new language means another constant, another `elif` and another assignment. Time to refactor.
+
+## One last refactor
+
+The `elif` chain is really a lookup from language to prefix, and Python's tool for lookups is a **dictionary**. Let's also move the lookup into its own small function, so `hello` reads as a description of what it does:
+
+<ExampleCode file="hello_world/v7/hello.py" />
+
+There's a lot of idiomatic Python in a small space here:
+
+- `_PREFIXES.get(language, _DEFAULT_PREFIX)` looks the language up and falls back to English when it isn't there. No branching needed. You'll meet dictionaries properly in a later chapter.
+- `_PREFIXES`, `_DEFAULT_PREFIX` and `_greeting_prefix` start with an underscore because they're internal to this module. Python doesn't enforce it; it's a signal to other developers (and to tools) that this isn't part of the module's public interface. `SPANISH` and `FRENCH` stay public because callers use them.
+- `hello` calls `_greeting_prefix` even though it's defined further down. Python looks names up when the function *runs*, not when it's defined, so you can order functions for the reader: the public one first, its helpers after.
+- The triple-quoted string at the top of the module and the one inside `hello` are **docstrings**. A string literal as the first statement of a module, function or class becomes its documentation: `help(hello)` prints it, and editors show it when you hover. Write them for public things, in the style of [PEP 257](https://peps.python.org/pep-0257/).
+
+If you know other languages, you might wonder about a `switch`. Python has `match`, which is much more powerful than a switch, and it has its own chapter later. For a plain lookup like this one, a dictionary is the idiomatic choice. Representing languages as plain strings isn't ideal either; an `Enum` would be better, and we'll get there too.
+
+The tests haven't changed. That's what makes this a refactor, and it's why you can do it without fear. Try it yourself, starting from the `elif` version:
+
+<Exercise
+  title="Replace the elif chain with a lookup"
+  dir="hello_world/v7"
+  starter="hello_world/v6/hello.py"
+  kind="refactor"
+/>
+
+Finally, let the tools have their say:
+
+```sh
+uv run pytest
+uv run mypy --strict .
+uv run ruff check .
+uv run ruff format .
+```
+
+## Wrapping up
+
+Who knew you could get so much out of Hello, World?
+
+By now you have some understanding of:
+
+### Some of Python's syntax and conventions
+
+- Modules, and the `if __name__ == "__main__":` guard.
+- Functions with type hints, default values and keyword arguments.
+- f-strings.
+- Constants by convention, enforced with `Final`.
+- Truthiness, and `if not name`.
+- Dictionary lookups with `.get`.
+- Private-by-convention names, and docstrings.
+- PEP 8 naming: `snake_case`, `UPPER_SNAKE_CASE`, `PascalCase`, and the leading underscore.
+
+### The tools
+
+- pytest finds `test_*` files and functions, and plain `assert` gives detailed failures.
+- mypy in strict mode does the checking a compiler would, and its errors count as failing tests.
+- ruff keeps the formatting and naming consistent, so you don't have to argue about it.
+
+### The TDD process, and why each step matters
+
+- Write a failing test and watch it fail, so you know it's a real test with a useful message.
+- Write the smallest amount of code that makes it pass, so you know you have working software.
+- *Then* refactor, with the tests making sure you only change the shape of the code, not what it does.
+
+In this chapter we went from `hello()` to `hello("name")` to `hello("name", language="French")` in small, easy steps. Each one was a little feature backed by a test, and none of them was a leap.
+
+That will matter far more once the problems are harder than greetings. Next up: numbers.

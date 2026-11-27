@@ -1,0 +1,128 @@
+---
+/**
+ * An in-browser TDD exercise backed by a version folder in /examples.
+ *
+ *   <Exercise
+ *     title="Greet someone by name"
+ *     dir="hello_world/v2"            // tests and solution come from here
+ *     starter="hello_world/v1/hello.py"  // the code the reader starts from
+ *   />
+ *
+ * The tests are the version's real test files and the solution is the
+ * version's real implementation, so the exercise can't drift from what CI
+ * checks. Without JavaScript the reader still gets the files and the
+ * commands to run them locally.
+ */
+import { exampleUrl } from "../site.config";
+import { isTestFile, readExample, readVersion } from "../lib/examples";
+
+interface Props {
+  title: string;
+  /** Version folder under examples/<language>/ holding the tests and solution. */
+  dir: string;
+  /** File the reader starts from, under examples/<language>/. */
+  starter?: string;
+  /** Literal starting code; use instead of `starter` (e.g. an empty file). */
+  starterCode?: string;
+  /** The file the reader edits. Defaults to the version's only non-test file. */
+  edit?: string;
+  /**
+   * `make-it-pass`: the reader turns red into green.
+   * `refactor`: the tests already pass; the reader improves the code and keeps them green.
+   */
+  kind?: "make-it-pass" | "refactor";
+  language?: "python";
+  /**
+   * Whether passing counts towards the chapter's progress. The home page's
+   * taster exercise sets this to false so it doesn't tick off a chapter step.
+   */
+  countsTowardsProgress?: boolean;
+}
+
+const {
+  title,
+  dir,
+  starter,
+  starterCode,
+  kind = "make-it-pass",
+  language = "python",
+  countsTowardsProgress = true,
+} = Astro.props;
+
+const files = readVersion(language, dir);
+const sourceNames = Object.keys(files).filter((name) => !isTestFile(name));
+const edit = Astro.props.edit ?? sourceNames[0];
+if (!edit || !(edit in files)) {
+  throw new Error(`Exercise "${title}": can't tell which file in ${dir} the reader edits.`);
+}
+if (starter === undefined && starterCode === undefined) {
+  throw new Error(`Exercise "${title}": give it a starter file or starterCode.`);
+}
+
+const starterSource = starterCode ?? `${readExample(language, starter!)}\n`;
+const readOnly = Object.entries(files)
+  .filter(([name]) => name !== edit)
+  .map(([name, content]) => ({ name, content }));
+
+const data = {
+  id: `${countsTowardsProgress ? "" : "try/"}${language}/${dir}/${edit}`,
+  kind,
+  edit,
+  starter: starterSource,
+  solution: files[edit],
+  readOnly,
+};
+
+const folder = `examples/${language}/${dir}`;
+/** The version folder (v1, v2...) is the chapter step this exercise belongs to. */
+const stepId = dir.split("/").pop();
+---
+
+<python-exercise
+  id={`step-${stepId}`}
+  class="lwt-exercise"
+  data-state="idle"
+  data-kind={kind}
+  data-step={stepId}
+  data-pagefind-ignore
+>
+  <script is:inline type="application/json" set:html={JSON.stringify(data).replaceAll("<", "\\u003c")} />
+  <div class="lwt-exercise__head">
+    <h3 class="lwt-exercise__title">{title}</h3>
+    <p class="lwt-exercise__kind">
+      {kind === "refactor" ? "Refactor: keep the tests green" : "Make the tests pass"}
+    </p>
+  </div>
+
+  <div data-mount>
+    <figure>
+      <figcaption>{edit}</figcaption>
+      <pre><code>{starterSource}</code></pre>
+    </figure>
+    {
+      readOnly.map((file) => (
+        <figure>
+          <figcaption>{file.name}</figcaption>
+          <pre><code>{file.content}</code></pre>
+        </figure>
+      ))
+    }
+  </div>
+
+  <details class="lwt-exercise__local">
+    <summary>Run it on your machine instead</summary>
+    <p>
+      Put <code>{edit}</code> and the test file in a folder of your project, then run the tests and
+      the type checker from there:
+    </p>
+    <pre><code>uv run pytest
+uv run mypy --strict .</code></pre>
+    <p>
+      Stuck? The finished code is in <a href={exampleUrl(language, dir)}><code>{folder}</code></a>.
+    </p>
+  </details>
+</python-exercise>
+
+<script>
+  import "../scripts/python-exercise";
+</script>

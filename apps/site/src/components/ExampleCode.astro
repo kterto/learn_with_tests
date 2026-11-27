@@ -1,0 +1,39 @@
+---
+/**
+ * Shows a file (or one region of it) from /examples.
+ *
+ *   <ExampleCode file="hello_world/v2/hello.py" ins={[1, 2]} />
+ *
+ * Any Expressive Code marker prop (`ins`, `del`, `mark`) passes through, which
+ * is how a chapter highlights what changed since the previous version.
+ */
+import { Code } from "astro-expressive-code/components";
+import type { ComponentProps } from "astro/types";
+import { readExample } from "../lib/examples";
+
+type Markers = Pick<ComponentProps<typeof Code>, "ins" | "del" | "mark">;
+
+interface Props extends Markers {
+  /** Path under examples/<language>/. */
+  file: string;
+  /** Show only the code between `# region <name>` and `# endregion`. */
+  region?: string;
+  /** Show only these lines, e.g. "16-21". Marker props then count from the first one shown. */
+  lines?: string;
+  language?: string;
+  /** Defaults to the file name. */
+  title?: string;
+}
+
+const { file, region, lines, language = "python", title, ...markers } = Astro.props;
+let code = readExample(language, file, region);
+if (lines) {
+  const match = /^(\d+)-(\d+)$/.exec(lines);
+  if (!match) throw new Error(`ExampleCode lines="${lines}" should look like "16-21"`);
+  code = code.split("\n").slice(Number(match[1]) - 1, Number(match[2])).join("\n");
+}
+const EXTENSIONS: Record<string, string> = { py: "py", toml: "toml", json: "json", md: "md", txt: "txt", cfg: "ini", ini: "ini" };
+const lang = EXTENSIONS[file.split(".").pop() ?? ""] ?? "txt";
+---
+
+<Code code={code} lang={lang} title={title ?? file.split("/").pop()} {...markers} />

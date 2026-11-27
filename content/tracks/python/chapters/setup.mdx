@@ -1,0 +1,168 @@
+---
+title: Setup
+description: Install Python and the tools this book uses with uv, configure pytest, mypy and ruff, and run your first test.
+runs: local
+examples: setup
+---
+
+import Callout from "@site/components/Callout.astro";
+import ExampleCode from "@site/components/ExampleCode.astro";
+
+Every exercise in this book runs in your browser, so you could skip this chapter and go straight to [Hello, World](/python/hello-world/). But you'll write real Python on your own machine, in your own editor, and the sooner that feels normal the better. This chapter sets up a project the way experienced Python developers do in 2026, with four tools:
+
+- **uv** installs Python itself, creates projects and manages their dependencies.
+- **pytest** runs your tests.
+- **mypy** checks your type hints.
+- **ruff** formats your code and points out problems, including PEP 8 naming.
+
+It takes about ten minutes, and you only do it once.
+
+## Install uv
+
+[uv](https://docs.astral.sh/uv/) is a single program that replaces several older tools: `pip`, `venv`, `pyenv` and more. On macOS and Linux, install it from a terminal:
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+On Windows, use PowerShell:
+
+```sh
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+If you prefer a package manager, `brew install uv` and `winget install astral-sh.uv` work too. Open a new terminal afterwards and check it's there with `uv --version`.
+
+You don't need to install Python separately. uv downloads the version a project asks for the first time it needs it, and keeps it apart from any Python your operating system already has.
+
+<Callout title="Why not pip and venv?">
+They still work, and you'll meet them in older projects and tutorials. uv does the same jobs much faster, keeps a lock file so everyone gets identical dependencies, and doesn't need you to remember to activate anything. It has become the community's default for new projects, so it's what this book uses.
+</Callout>
+
+## Create a project
+
+Make a project for your work in this book:
+
+```sh
+uv init --python 3.14 hello
+cd hello
+```
+
+`uv init` creates a folder with everything a Python project needs:
+
+- `pyproject.toml` describes the project: its name, the Python versions it supports, and its dependencies. It's also where every tool in this chapter reads its settings, so you'll get to know it well.
+- `.python-version` pins the Python version uv uses here: `3.14`.
+- `main.py` is a placeholder program. Run it with `uv run main.py` to see uv fetch Python and run it, then delete it. You'll write your own modules from the next chapter on.
+- `README.md` and a fresh Git repository with a `.gitignore`.
+
+This book uses Python 3.14 throughout, the same version that runs the exercises in your browser.
+
+## Add the tools
+
+pytest, mypy and ruff are things you use while developing, not things your program needs when it runs. uv calls those **development dependencies**:
+
+```sh
+uv add --dev pytest mypy ruff
+```
+
+This does three things. It adds the tools to a `dev` group in `pyproject.toml`; it writes `uv.lock`, which records the exact version of every package so anyone who clones your project gets the same ones; and it creates a virtual environment in `.venv`, a private set of packages for this project only.
+
+Commit `uv.lock`. Never commit `.venv`: it's specific to your machine, and the `.gitignore` already leaves it out.
+
+### Running things with `uv run`
+
+To use anything installed in the project, put `uv run` in front of it:
+
+```sh
+uv run pytest
+uv run mypy .
+uv run python
+```
+
+`uv run` makes sure the environment matches `uv.lock`, then runs the command inside it. There's nothing to activate and nothing to forget. (If you'd rather activate the environment the traditional way, `source .venv/bin/activate` still works, and then you can drop the `uv run`.)
+
+## Configure the tools
+
+Each tool reads its settings from `pyproject.toml`. Add the highlighted sections to yours:
+
+<ExampleCode file="setup/v1/pyproject.toml" ins={[{ range: "16-35" }]} />
+
+Here's what each one does.
+
+**pytest** gets `--doctest-modules`, which makes it run the examples in your docstrings as tests too. You'll meet those in the [Numbers](/python/numbers/) chapter.
+
+**mypy** runs in **strict** mode. Every function must have type hints, and mypy refuses anything it can't check. This is stricter than many projects, deliberately: in this book a type error counts as a failing test, and strict mode is what makes mypy catch the mistakes a compiler would catch in other languages.
+
+**ruff** formats your code with no settings needed: `uv run ruff format .` rewrites it in the standard style, so you never argue about spacing again. The `select` list switches on its checks. Each code is a family of rules; the comments say what each family looks for. `N` enforces PEP 8 names, `UP` keeps your syntax modern for your Python version, and `PT` checks that your tests follow pytest's conventions.
+
+## Your first test
+
+Create `test_setup.py`:
+
+<ExampleCode file="setup/v1/test_setup.py" />
+
+It checks that you're running Python 3.14 or newer. That's a real, if small, thing to test: if someone opens your project with an older Python, this is the test that tells them why things break.
+
+Run it:
+
+```sh
+uv run pytest
+```
+
+```txt
+test_setup.py .                                                          [100%]
+
+============================== 1 passed in 0.01s ===============================
+```
+
+Each dot is a passing test.
+
+### Now watch it fail
+
+Before trusting a test, see it fail. Change `(3, 14)` to `(4, 0)` and run pytest again:
+
+```txt
+>       assert sys.version_info >= (4, 0)
+E       AssertionError: assert sys.version_info(major=3, minor=14, micro=6, releaselevel='final', serial=0) >= (4, 0)
+```
+
+pytest shows the line that failed and the actual value on the left. That's the habit this whole book is built on: a test you haven't seen fail might be passing by accident. Change it back to `(3, 14)`.
+
+### And the other tools
+
+Run the type checker and the linter:
+
+```sh
+uv run mypy .
+uv run ruff check .
+uv run ruff format .
+```
+
+mypy should report `Success: no issues found`, ruff should find nothing to complain about, and the formatter should leave your file alone. If all four commands are quiet, you're set up.
+
+## Set up your editor
+
+Any editor that understands Python will do. Two things make the biggest difference: point it at the project's `.venv`, so it sees the packages you installed, and let ruff format your code when you save.
+
+- **VS Code:** install the Python extension (by Microsoft) and the Ruff extension (by Astral). Open the `hello` folder, run **Python: Select Interpreter** from the command palette and pick the one in `.venv`. Then set ruff as the default formatter for Python and turn on format on save.
+- **PyCharm:** open the `hello` folder. It detects the `.venv` interpreter on its own; for formatting with ruff, add its ruff integration.
+- **Anything else:** most editors support the Python language server and ruff. Search for your editor's "ruff" and "Python LSP" setup.
+
+You'll still run pytest and mypy from the terminal. It keeps you close to what CI will do, and the output is what this book shows.
+
+## How to follow the rest of the book
+
+Each chapter builds its code in small steps. You can do every step in this one project: make a file for each chapter (`hello.py`, `test_hello.py`, and so on) and keep going.
+
+If you get stuck, every step of every chapter is a complete, working folder in the book's repository, under `examples/python/<chapter>/v1`, `v2`, and so on. Compare your code with it, or `cd` into it and run the tests.
+
+## Wrapping up
+
+You now have the toolkit the rest of the book assumes:
+
+- `uv init` creates a project; `uv add --dev` adds tools; `uv.lock` pins exact versions.
+- `uv run` runs anything inside the project's environment.
+- `pyproject.toml` holds the settings for pytest, mypy and ruff.
+- Four commands tell you whether your code is right: `uv run pytest`, `uv run mypy .`, `uv run ruff check .` and `uv run ruff format .`.
+
+And you've already practised the most important habit: watching a test fail before trusting it to pass. Next: [Hello, World](/python/hello-world/).

@@ -1,0 +1,69 @@
+---
+/**
+ * Where a returning reader left off in a track. Without saved progress it
+ * offers the track's first written chapter instead.
+ */
+import type { ProgressChapter } from "@site/lib/tracks";
+
+interface Props {
+  track: string;
+  chapters: ProgressChapter[];
+  /** Where a new reader starts: the track's first written chapter. */
+  start: { title: string; href: string; steps: number };
+}
+
+const { track, chapters, start } = Astro.props;
+---
+
+<div class="lwt-continue" data-continue={track}>
+  <script is:inline type="application/json" set:html={JSON.stringify(chapters).replaceAll("<", "\\u003c")} />
+  <p class="lwt-continue__eyebrow" data-continue-eyebrow>Start here</p>
+  <div style="display: flex; flex-direction: column; gap: 2px">
+    <span class="lwt-continue__title" data-continue-title>{start.title}</span>
+    <span class="lwt-continue__step" data-continue-step>{start.steps > 0 ? `${start.steps} steps` : "Start by setting up your tools"}</span>
+  </div>
+  <div class="lwt-progress" role="progressbar" aria-label="Chapter progress" aria-valuemin="0" aria-valuemax={start.steps} aria-valuenow="0" hidden data-continue-bar>
+    <span style="width: 0%"></span>
+  </div>
+  <a class="lwt-btn lwt-btn--primary" href={start.href} data-continue-link>Start</a>
+</div>
+
+<script>
+  import { chapterProgress, lastChapter } from "../scripts/progress";
+  import type { ProgressChapter } from "../lib/tracks";
+
+  for (const card of document.querySelectorAll<HTMLElement>("[data-continue]")) {
+    const chapters = JSON.parse(card.querySelector("script")!.textContent!) as ProgressChapter[];
+    // The chapter last opened, if it has exercises. If it was a reading-only
+    // chapter (or nothing was opened), resume at the first unfinished chapter,
+    // as long as the reader has passed anything at all.
+    let last = chapters.find((chapter) => chapter.slug === lastChapter(card.dataset.continue!));
+    if (!last && chapters.some((chapter) => chapterProgress(chapter).passed.size > 0)) {
+      last = chapters.find((chapter) => !chapterProgress(chapter).done) ?? chapters.at(-1);
+    }
+    if (!last) continue;
+
+    const progress = chapterProgress(last);
+    const next = progress.done ? chapters[chapters.indexOf(last) + 1] : undefined;
+    const total = last.steps.length;
+    const bar = card.querySelector<HTMLElement>("[data-continue-bar]")!;
+
+    card.querySelector("[data-continue-eyebrow]")!.textContent = "Continue where you left off";
+    card.querySelector("[data-continue-title]")!.textContent = next ? next.title : last.title;
+    card.querySelector("[data-continue-step]")!.textContent = next
+      ? `Up next, after finishing ${last.title}`
+      : progress.current
+        ? `Step ${progress.currentIndex + 1} of ${total}: ${progress.current.title}`
+        : `All ${total} steps passed`;
+    const link = card.querySelector<HTMLAnchorElement>("[data-continue-link]")!;
+    link.href = next ? next.href : `${last.href}${progress.current ? `#step-${progress.current.id}` : ""}`;
+    link.textContent = next ? "Start next chapter" : progress.done ? "Review" : "Continue";
+
+    if (!next) {
+      bar.hidden = false;
+      bar.setAttribute("aria-valuemax", String(total));
+      bar.setAttribute("aria-valuenow", String(progress.passed.size));
+      bar.querySelector("span")!.style.width = `${Math.round((progress.passed.size / total) * 100)}%`;
+    }
+  }
+</script>

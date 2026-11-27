@@ -1,0 +1,79 @@
+---
+import { render } from "astro:content";
+import Pager from "@site/components/Pager.astro";
+import RunChip from "@site/components/RunChip.astro";
+import StepStrip from "@site/components/StepStrip.astro";
+import Toc from "@site/components/Toc.astro";
+import TrackSidebar from "@site/components/TrackSidebar.astro";
+import Base from "@site/layouts/Base.astro";
+import { getOutline, getTracks, progressData, type Outline, type OutlineChapter } from "@site/lib/tracks";
+import { exampleUrl } from "@site/site.config";
+
+export async function getStaticPaths() {
+  const paths = [];
+  for (const track of await getTracks()) {
+    const outline = await getOutline(track);
+    for (const chapter of outline.chapters) {
+      if (chapter.entry) paths.push({ params: { track: track.id, chapter: chapter.slug }, props: { outline, chapter } });
+    }
+  }
+  return paths;
+}
+
+interface Props {
+  outline: Outline;
+  chapter: OutlineChapter;
+}
+
+const { outline, chapter } = Astro.props;
+const entry = chapter.entry!;
+const { Content, headings } = await render(entry);
+const track = outline.track;
+const index = outline.chapters.indexOf(chapter);
+const progress = progressData(outline).find((item) => item.slug === chapter.slug);
+---
+
+<Base title={`${entry.data.title}: ${track.data.title}`} description={entry.data.description} track={track}>
+  <div class="container container--wide chapter-layout">
+    <TrackSidebar outline={outline} current={chapter.slug} />
+
+    <article class="chapter-main" data-pagefind-body data-pagefind-filter={`track:${track.id}`}>
+      <header class="chapter-head">
+        <p class="eyebrow" data-pagefind-ignore>
+          <a href={`/${track.id}/`}>{track.data.name}</a> / {chapter.partTitle} / {chapter.number}
+        </p>
+        <h1 class="display" data-pagefind-meta="title">{entry.data.title}</h1>
+        <div class="chapter-meta" data-pagefind-ignore>
+          <RunChip runs={entry.data.runs} />
+          {entry.data.steps.length > 0 && <span>{entry.data.steps.length} steps</span>}
+          <a href={exampleUrl(track.id, entry.data.examples)}>Code on GitHub</a>
+        </div>
+        {
+          progress && (
+            <div data-pagefind-ignore>
+              <StepStrip chapter={progress} />
+            </div>
+          )
+        }
+      </header>
+
+      <div class="prose">
+        <Content />
+      </div>
+
+      <div data-pagefind-ignore>
+        <Pager previous={outline.chapters[index - 1]} next={outline.chapters[index + 1]} />
+      </div>
+    </article>
+
+    <Toc headings={headings} sourcePath={`content/tracks/${track.id}/chapters/${chapter.slug}.mdx`} />
+  </div>
+</Base>
+
+<script is:inline define:vars={{ trackId: track.id, slug: chapter.slug }}>
+  try {
+    localStorage.setItem(`lpwt:v1:last:${trackId}`, slug);
+  } catch {
+    // Progress just won't be remembered.
+  }
+</script>

@@ -1,0 +1,44 @@
+# Tooling for the Python examples. This isn't an installable package: it pins
+# the tools every example must satisfy, locally and in CI.
+[project]
+name = "learn-python-with-tests"
+version = "0.1.0"
+requires-python = ">=3.14"
+
+[dependency-groups]
+dev = [
+    "mypy==2.4.1",
+    "pytest==9.0.2",
+    "ruff==0.17.4",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+# Each example step is its own small project: its modules are first-party,
+# just as they are in a reader's project.
+src = ["examples/python/*/v*"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # import sorting
+    "N",   # PEP 8 naming
+    "UP",  # modern syntax for the target version
+    "B",   # likely bugs
+    "SIM", # simpler equivalents
+    "PT",  # pytest style
+    "RUF", # ruff's own rules
+]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+
+[tool.pytest.ini_options]
+addopts = "-p no:cacheprovider --doctest-modules"

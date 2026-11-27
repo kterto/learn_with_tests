@@ -1,0 +1,37 @@
+---
+/** The current track's chapters, by part. Only the current part starts open. */
+import type { Outline } from "@site/lib/tracks";
+
+interface Props {
+  outline: Outline;
+  current: string;
+}
+
+const { outline, current } = Astro.props;
+---
+
+<nav class="chapter-nav" aria-label={`${outline.track.data.name} chapters`}>
+  <a class="chapter-nav__track" href={`/${outline.track.id}/`}>{outline.track.data.title}</a>
+  {
+    outline.parts.map((part) => (
+      <details open={part.chapters.some((chapter) => chapter.slug === current)}>
+        <summary>{part.label} · {part.title}</summary>
+        <ol>
+          {part.chapters.map((chapter) => (
+            <li>
+              {chapter.href ? (
+                <a href={chapter.href} aria-current={chapter.slug === current ? "page" : undefined}>
+                  {chapter.title}
+                </a>
+              ) : (
+                <span>
+                  {chapter.title} <i>soon</i>
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </details>
+    ))
+  }
+</nav>

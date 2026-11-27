@@ -1,0 +1,11 @@
+---
+import { RUN_LABELS, type RunMode } from "@site/lib/tracks";
+
+interface Props {
+  runs: RunMode;
+}
+
+const { runs } = Astro.props;
+---
+
+<span class={`lwt-chip lwt-chip--${runs}`}>{RUN_LABELS[runs]}</span>

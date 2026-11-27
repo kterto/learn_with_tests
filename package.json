@@ -1,0 +1,30 @@
+{
+  "name": "learn-with-tests",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @lpwt/site",
+    "build": "npm run build -w @lpwt/site",
+    "preview": "npm run preview -w @lpwt/site",
+    "typecheck": "npm run sync -w @lpwt/site && tsc --noEmit -p apps/site && npm run typecheck -w @lpwt/runner-python",
+    "test:runners": "npm test -w @lpwt/runner-python",
+    "validate:python": "uv run python tooling/validate_examples.py",
+    "check": "npm run typecheck && npm run test:runners && npm run validate:python && npm run build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "overrides": {
+    "@codemirror/view": "6.43.15",
+    "@codemirror/commands": "6.11.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/language": "6.13.1"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

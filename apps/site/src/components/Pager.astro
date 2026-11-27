@@ -1,0 +1,38 @@
+---
+/** Previous and next chapters in the track. A planned next chapter is named but not linked. */
+import type { OutlineChapter } from "@site/lib/tracks";
+
+interface Props {
+  previous?: OutlineChapter;
+  next?: OutlineChapter;
+}
+
+const { previous, next } = Astro.props;
+---
+
+<nav class="pager" aria-label="Chapters">
+  {
+    previous?.href ? (
+      <a href={previous.href} rel="prev">
+        <small>Previous chapter</small>
+        {previous.title}
+      </a>
+    ) : (
+      <span aria-hidden="true" style="border-color: transparent" />
+    )
+  }
+  {
+    next &&
+      (next.href ? (
+        <a class="next" href={next.href} rel="next">
+          <small>Next chapter</small>
+          {next.title}
+        </a>
+      ) : (
+        <div class="next is-planned">
+          <small>Next chapter</small>
+          {next.title}, coming soon
+        </div>
+      ))
+  }
+</nav>

@@ -1,0 +1,175 @@
+---
+title: Sequences
+description: Lists and tuples, slicing, unpacking, comprehensions and sorting, plus pytest's parametrize for testing many cases at once.
+runs: browser
+examples: sequences
+steps:
+  - { id: v1, title: Sum several lists, kind: make-it-pass }
+  - { id: v2, title: Sum the tails, kind: make-it-pass }
+  - { id: v3, title: Split off the first number, kind: make-it-pass }
+  - { id: v4, title: Square the even numbers, kind: make-it-pass }
+  - { id: v5, title: Pick the top players, kind: make-it-pass }
+---
+
+import Callout from "@site/components/Callout.astro";
+import ExampleCode from "@site/components/ExampleCode.astro";
+import Exercise from "@site/components/Exercise.astro";
+
+Lists are the workhorse of Python. You've already built them with `append` and repeated them with `*`. This chapter covers the rest of what makes them pleasant: slicing out parts of them, unpacking them into names, building them in one line with **comprehensions**, and sorting them by whatever you like. You'll also meet **tuples**, lists' fixed-size cousins.
+
+On the testing side, the functions in this chapter have many interesting cases each, so you'll learn pytest's `parametrize`: one test function, many sets of inputs.
+
+As before, everything goes into one module, `lists.py`.
+
+## Summing several lists
+
+The first function takes any number of lists of numbers and returns the sum of each: `sum_all([1, 2], [0, 9])` should give `[3, 9]`. That's four or five cases worth checking: several lists, one list, an empty list, no lists at all. Writing a separate test function for each would mostly repeat the same line. Instead, describe the cases as data:
+
+<ExampleCode file="sequences/v1/test_lists.py" />
+
+`@pytest.mark.parametrize` runs the test function once per case. The first argument names the parameters, and each `pytest.param` supplies their values for one run, with an `id` that names the case. Run `uv run pytest -v` and each case shows up as its own test:
+
+```txt
+test_lists.py::test_sums_each_list[two lists] PASSED
+test_lists.py::test_sums_each_list[one list] PASSED
+test_lists.py::test_sums_each_list[an empty list] PASSED
+test_lists.py::test_sums_each_list[no lists] PASSED
+```
+
+If one case fails, the others still run, and the failure names the case. That's the advantage over a loop inside one test, which stops at the first failure and doesn't tell you which input it was on. Without the `id`s, pytest makes up names like `number_lists0-expected0`, so it's worth writing them.
+
+Here's the function:
+
+<ExampleCode file="sequences/v1/lists.py" />
+
+Three things are happening in two lines.
+
+**`*number_lists`** makes the function accept any number of positional arguments. Inside it, `number_lists` is a tuple of everything that was passed. The type hint describes *each* argument, so `*number_lists: list[int]` means "any number of lists of ints". The test uses the same star the other way round: `sum_all(*number_lists)` spreads a list out into separate arguments.
+
+**`sum`** is a built-in. It adds up any iterable of numbers, and the sum of an empty list is `0`. Remember the lesson from [Iteration](/python/iteration/): look for the built-in before writing the loop.
+
+**`[sum(numbers) for numbers in number_lists]`** is a **list comprehension**. Read it as "a list of `sum(numbers)`, for each `numbers` in `number_lists`". It's exactly the `append`-in-a-loop pattern from the last chapter, in one expression:
+
+```py
+sums = []
+for numbers in number_lists:
+    sums.append(sum(numbers))
+```
+
+The comprehension says what the list *is*, rather than how to build it step by step. For simple transformations like this one, it's what Python developers reach for.
+
+<Exercise title="Sum several lists" dir="sequences/v1" starterCode={"# Write sum_all() here.\n"} />
+
+## Slicing
+
+Next, `sum_all_tails`: the same, but leaving out the first number of each list. An empty list has no first number, so its tail sums to `0`:
+
+<ExampleCode file="sequences/v2/test_lists.py" lines="19-30" />
+
+You could take the whole sum and subtract the first number, `sum(numbers) - numbers[0]`. The empty-list case catches it straight away:
+
+```txt
+test_lists.py::test_sums_all_but_the_first_number[an empty list] FAILED
+E   IndexError: list index out of range
+```
+
+Indexing past the end of a list is an error. **Slicing** isn't. `numbers[1:]` means "from position 1 to the end", and when there's nothing there, it's simply an empty list:
+
+<ExampleCode file="sequences/v2/lists.py" lines="5-6" />
+
+No special case, no `if`. A slice is written `[start:stop:step]`, and every part is optional:
+
+| Slice | Gives | For `[1, 2, 3, 4, 5]` |
+| --- | --- | --- |
+| `numbers[1:]` | everything after the first | `[2, 3, 4, 5]` |
+| `numbers[:-1]` | everything but the last | `[1, 2, 3, 4]` |
+| `numbers[-2:]` | the last two | `[4, 5]` |
+| `numbers[::-1]` | everything, reversed | `[5, 4, 3, 2, 1]` |
+| `numbers[10:]` | past the end | `[]` |
+
+Negative positions count from the end, so `-1` is the last item. Slices work on strings and tuples too (`"hello"[1:]` is `"ello"`), and a slice is always a new list: changing it doesn't change the original.
+
+<Exercise title="Sum the tails" dir="sequences/v2" starter="sequences/v1/lists.py" />
+
+## Tuples and unpacking
+
+Now a function that returns two things: the first number, and the rest. The tests:
+
+<ExampleCode file="sequences/v3/test_lists.py" lines="33-38" />
+
+The expected result, `(1, [2, 3])`, is a **tuple**. A tuple is an ordered, fixed-size group of values, written with commas (the parentheses are often optional). Use a list for a collection of similar things that might grow, like a list of scores. Use a tuple for a fixed group of related values that belong together, possibly of different types: a name and a score, or here, a number and a list. Tuples can't be changed after they're made, so they're safe to pass around and share.
+
+Returning a tuple is how Python functions return several values. Here's the function:
+
+<ExampleCode file="sequences/v3/lists.py" lines="9-11" />
+
+`first, *rest = numbers` is **unpacking** with a star: `first` takes the first item and `rest` collects everything else into a list, possibly empty. You've already been unpacking without the star: `share, leftover = divmod(...)` in [Numbers](/python/numbers/), and `for number, line in enumerate(...)` in the last chapter. The return type, `tuple[int, list[int]]`, says exactly what comes back.
+
+What about an empty list? There's no first number, so unpacking fails with `ValueError: not enough values to unpack (expected at least 1, got 0)`. That's reasonable behaviour for this function: asking for the first of nothing is a mistake, and the error says so. You'll see how to test for errors deliberately in the chapter on exceptions.
+
+<Exercise title="Split off the first number" dir="sequences/v3" starter="sequences/v2/lists.py" />
+
+## Filtering in a comprehension
+
+Comprehensions can filter as well as transform. Here are tests for a function that squares only the even numbers:
+
+<ExampleCode file="sequences/v4/test_lists.py" lines="41-46" />
+
+Add an `if` at the end of the comprehension, and only the items that pass it are kept:
+
+<ExampleCode file="sequences/v4/lists.py" lines="14-15" />
+
+Read it aloud and it's nearly English: "`n * n` for each `n` in `numbers`, if `n` is even".
+
+Comprehensions are best when they stay that readable. If you find yourself nesting two of them, adding several conditions, or calling a function for its side effects (like printing), write an ordinary loop instead. A comprehension should build a list; it shouldn't *do* things.
+
+<Callout title="Square brackets make a list">
+Drop the brackets inside a function call and you get a **generator expression**: `sum(n * n for n in numbers)`. It produces the values one at a time instead of building a whole list first, which saves memory when all you want is a total. Generators get their own chapter later.
+</Callout>
+
+<Exercise title="Square the even numbers" dir="sequences/v4" starter="sequences/v3/lists.py" />
+
+## Sorting
+
+Last, a leaderboard. Given `(name, score)` tuples, return the names of the top players, highest score first:
+
+<ExampleCode file="sequences/v5/test_lists.py" lines="49-61" />
+
+Look at the second test. Bo and Cy both scored 5, and the test says they stay in the order they were given. It's a small detail that makes the function predictable, and it's free in Python, as you'll see.
+
+`sorted` returns a new, sorted list, and `reverse=True` puts the biggest first. Try just that:
+
+```txt
+E   AssertionError: assert ['Di', 'Cy', 'Bo'] == ['Bo', 'Cy', 'Ana']
+```
+
+Tuples sort item by item, starting from the first, so these were sorted by *name*, in reverse. To sort by score, pass a **key** function: `sorted` calls it on each item and sorts by what it returns:
+
+<ExampleCode file="sequences/v5/lists.py" lines="18-20" />
+
+`lambda entry: entry[1]` is a small function without a name: it takes an entry and returns its score. A `lambda` can only hold a single expression, which makes it right for short key functions like this and wrong for anything longer. Then `ranked[:count]` slices off the top `count`, and asking for more players than exist is fine, because slicing past the end never fails. The comprehension unpacks each tuple and keeps the name.
+
+The tie test passes because Python's sort is **stable**: items that compare equal keep their original order, even with `reverse=True`. You can rely on that.
+
+`sorted` leaves the original list alone. Lists also have a `.sort()` method, which sorts the list in place and returns `None`. Use `sorted` when you want a new list, and `.sort()` when you mean to change the one you have.
+
+<Exercise title="Pick the top players" dir="sequences/v5" starter="sequences/v4/lists.py" />
+
+## Wrapping up
+
+### Lists and tuples
+
+- Lists hold collections of similar things that may change; tuples hold fixed groups of related values and can't be changed.
+- Slicing (`[start:stop:step]`) never fails at the edges; negative positions count from the end; a slice is a new list.
+- Unpacking assigns a sequence's items to names in one go, and `*rest` collects whatever's left. Functions return several values as a tuple.
+- `*args` in a function definition collects any number of arguments; a star in a call spreads a sequence out into arguments.
+- List comprehensions build a list from an iterable, optionally filtering with `if`. Keep them simple enough to read aloud.
+- `sorted` returns a new list; `key=` chooses what to sort by; sorting is stable.
+- Built-ins like `sum` beat hand-written loops.
+
+### Testing
+
+- `@pytest.mark.parametrize` runs one test with many inputs. Give each case an `id`, and failures tell you exactly which input broke.
+- Edge cases (empty lists, ties, asking for too many) are where bugs live. Write tests for them, and let them choose your implementation, as the empty list chose slicing over indexing here.
+
+Next up: dictionaries and sets.

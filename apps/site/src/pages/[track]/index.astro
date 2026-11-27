@@ -1,0 +1,122 @@
+---
+import ChapterRow from "@site/components/ChapterRow.astro";
+import ContinueCard from "@site/components/ContinueCard.astro";
+import Base from "@site/layouts/Base.astro";
+import { getOutline, getTracks, progressData, tileClass, type Outline } from "@site/lib/tracks";
+
+export async function getStaticPaths() {
+  const tracks = (await getTracks()).filter((track) => track.data.status === "ready");
+  return Promise.all(tracks.map(async (track) => ({ params: { track: track.id }, props: { outline: await getOutline(track) } })));
+}
+
+interface Props {
+  outline: Outline;
+}
+
+const { outline } = Astro.props;
+const track = outline.track;
+const progress = progressData(outline);
+const firstChapter = outline.chapters.find((chapter) => chapter.entry && chapter.href);
+const start = firstChapter && {
+  title: firstChapter.title,
+  href: firstChapter.href!,
+  steps: firstChapter.entry!.data.steps.length,
+};
+---
+
+<Base title={track.data.title} description={track.data.description ?? track.data.blurb} track={track}>
+  <section class="band--sunken" style="border-bottom: 1px solid var(--line)">
+    <div class="container track-hero">
+      <div class="track-hero__copy">
+        <span class={`lwt-tile lwt-tile--lg ${tileClass(track.id)}`} aria-hidden="true">{track.data.mark}</span>
+        <h1 class="display">{track.data.title}</h1>
+        {track.data.description && <p class="lead">{track.data.description}</p>}
+        <ul class="tools" aria-label="Tools used in this track">
+          {track.data.tools.map((tool) => <li>{tool}</li>)}
+        </ul>
+      </div>
+      {
+        start && (
+          <div class="track-hero__side">
+            <ContinueCard track={track.id} chapters={progress} start={start} />
+          </div>
+        )
+      }
+    </div>
+  </section>
+
+  <div class="container track-body">
+    <div class="curriculum">
+      {
+        outline.parts.map((part) => (
+          <section class="part" aria-labelledby={`part-${part.id}`}>
+            <div class="part__head">
+              <p class="eyebrow">{part.label}</p>
+              <h2 id={`part-${part.id}`}>{part.title}</h2>
+              <p>{part.blurb}</p>
+            </div>
+            <ol>
+              {part.chapters.map((chapter) => (
+                <ChapterRow chapter={chapter} />
+              ))}
+            </ol>
+          </section>
+        ))
+      }
+    </div>
+
+    <aside class="track-aside" aria-label="About this track">
+      {
+        track.data.setup && (
+          <section class="aside-box">
+            <h2>Before you start</h2>
+            <p>You can do every browser exercise with nothing installed. To work locally, install uv and create a project:</p>
+            <pre>{track.data.setup}</pre>
+          </section>
+        )
+      }
+      <section class="aside-box">
+        <h2>Where chapters run</h2>
+        <dl>
+          <div>
+            <dt><span class="lwt-chip lwt-chip--browser">In browser</span></dt>
+            <dd>Every exercise runs on the page.</dd>
+          </div>
+          <div>
+            <dt><span class="lwt-chip lwt-chip--partial">Partly</span></dt>
+            <dd>Some steps need a local install: threads, processes or the network.</dd>
+          </div>
+          <div>
+            <dt><span class="lwt-chip lwt-chip--local">Local only</span></dt>
+            <dd>Follow along on your machine.</dd>
+          </div>
+        </dl>
+      </section>
+      <section class="aside-box">
+        <h2>New to TDD?</h2>
+        <p>Read the short guide to the red, green, refactor cycle first. Every chapter uses it.</p>
+        <a href="/tdd/">How TDD works</a>
+      </section>
+    </aside>
+  </div>
+
+  <script is:inline type="application/json" id="track-progress" set:html={JSON.stringify(progress).replaceAll("<", "\\u003c")} />
+</Base>
+
+<script>
+  import { chapterProgress, readJson } from "../../scripts/progress";
+  import type { ProgressChapter } from "../../lib/tracks";
+
+  for (const chapter of readJson<ProgressChapter[]>("track-progress") ?? []) {
+    const status = document.querySelector<HTMLElement>(`[data-chapter-status="${chapter.slug}"]`);
+    if (!status) continue;
+    const progress = chapterProgress(chapter);
+    if (progress.done) {
+      status.textContent = "Done";
+      status.classList.add("lwt-chapter-row__status--done");
+    } else if (progress.passed.size > 0) {
+      status.textContent = `Step ${progress.currentIndex + 1} of ${chapter.steps.length}`;
+      status.classList.add("lwt-chapter-row__status--progress");
+    }
+  }
+</script>

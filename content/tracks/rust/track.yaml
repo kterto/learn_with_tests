@@ -1,0 +1,8 @@
+id: rust
+name: Rust
+title: Learn Rust with Tests
+mark: Rs
+kind: language
+status: planned
+blurb: Ownership, traits and error handling, test by test.
+parts: []

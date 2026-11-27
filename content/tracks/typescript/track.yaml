@@ -1,0 +1,8 @@
+id: typescript
+name: TypeScript
+title: Learn TypeScript with Tests
+mark: TS
+kind: language
+status: planned
+blurb: Types that catch real bugs, with fast tests to match.
+parts: []

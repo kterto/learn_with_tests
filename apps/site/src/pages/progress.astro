@@ -1,0 +1,95 @@
+---
+import Base from "@site/layouts/Base.astro";
+import { getOutline, getTracks, progressData } from "@site/lib/tracks";
+
+const tracks = (await getTracks()).filter((track) => track.data.status === "ready");
+const data = await Promise.all(
+  tracks.map(async (track) => ({ id: track.id, title: track.data.title, chapters: progressData(await getOutline(track)) })),
+);
+---
+
+<Base title="Your progress" description="Your progress through every track, saved in this browser.">
+  <div class="container" style="padding-block: var(--space-8); max-width: calc(var(--measure) + 2 * var(--space-6))">
+    <p class="eyebrow">Saved in this browser</p>
+    <h1 class="display" style="margin-bottom: var(--space-5)">Your progress</h1>
+    <p class="lead" style="margin-bottom: var(--space-7)">Progress and your code are kept in this browser only. Nothing is sent anywhere, so another browser or device starts fresh.</p>
+    <div data-progress-list></div>
+    <p data-progress-empty class="lead" hidden>You haven’t passed any exercises yet. <a href="/python/">Start with Python</a>.</p>
+    <p style="margin-top: var(--space-7)">
+      <button type="button" class="lwt-btn lwt-btn--secondary" data-progress-reset>Reset all progress</button>
+    </p>
+  </div>
+  <script is:inline type="application/json" id="all-progress" set:html={JSON.stringify(data).replaceAll("<", "\\u003c")} />
+</Base>
+
+<script>
+  import { chapterProgress, clearProgress, readJson } from "../scripts/progress";
+  import type { ProgressChapter } from "../lib/tracks";
+
+  interface TrackProgress {
+    id: string;
+    title: string;
+    chapters: ProgressChapter[];
+  }
+
+  const list = document.querySelector<HTMLElement>("[data-progress-list]")!;
+  const empty = document.querySelector<HTMLElement>("[data-progress-empty]")!;
+
+  function render(): void {
+    const tracks = readJson<TrackProgress[]>("all-progress") ?? [];
+    const sections: HTMLElement[] = [];
+    for (const track of tracks) {
+      const rows = track.chapters
+        .map((chapter) => ({ chapter, progress: chapterProgress(chapter) }))
+        .filter(({ progress }) => progress.passed.size > 0);
+      if (rows.length === 0) continue;
+
+      const section = document.createElement("section");
+      section.className = "part";
+      const head = document.createElement("div");
+      head.className = "part__head";
+      const title = document.createElement("h2");
+      title.textContent = track.title;
+      head.append(title);
+      const items = document.createElement("ol");
+      for (const { chapter, progress } of rows) {
+        const item = document.createElement("li");
+        item.className = "lwt-chapter-row";
+        const main = document.createElement("div");
+        main.className = "lwt-chapter-row__main";
+        const link = document.createElement("a");
+        link.className = "lwt-chapter-row__title";
+        link.href = chapter.href;
+        link.textContent = chapter.title;
+        const bar = document.createElement("div");
+        bar.className = "lwt-progress";
+        bar.setAttribute("role", "progressbar");
+        bar.setAttribute("aria-label", `${chapter.title} progress`);
+        bar.setAttribute("aria-valuemin", "0");
+        bar.setAttribute("aria-valuemax", String(chapter.steps.length));
+        bar.setAttribute("aria-valuenow", String(progress.passed.size));
+        const fill = document.createElement("span");
+        fill.style.width = `${Math.round((progress.passed.size / chapter.steps.length) * 100)}%`;
+        bar.append(fill);
+        main.append(link, bar);
+        const status = document.createElement("span");
+        status.className = `lwt-chapter-row__status lwt-chapter-row__status--${progress.done ? "done" : "progress"}`;
+        status.textContent = progress.done ? "Done" : `${progress.passed.size} of ${chapter.steps.length} steps`;
+        item.append(main, status);
+        items.append(item);
+      }
+      section.append(head, items);
+      sections.push(section);
+    }
+    list.replaceChildren(...sections);
+    empty.hidden = sections.length > 0;
+  }
+
+  render();
+  document.querySelector("[data-progress-reset]")!.addEventListener("click", () => {
+    if (window.confirm("Reset all progress and saved code in this browser?")) {
+      clearProgress();
+      render();
+    }
+  });
+</script>

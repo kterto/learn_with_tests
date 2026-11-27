@@ -1,0 +1,78 @@
+---
+import { getTracks, tileClass, type Track } from "@site/lib/tracks";
+
+interface Props {
+  track?: Track;
+}
+
+const { track } = Astro.props;
+const tracks = await getTracks();
+const path = Astro.url.pathname;
+---
+
+<header class="site-header">
+  <div class="container container--wide site-header__bar">
+    <a class="wordmark" href="/">Learn with Tests</a>
+    {
+      track ? (
+        <>
+          <span class="site-header__sep" aria-hidden="true">/</span>
+          <details class="switcher">
+            <summary class="control" aria-label={`Switch track, current: ${track.data.name}`}>
+              <span class={`lwt-tile lwt-tile--sm ${tileClass(track.id)}`} aria-hidden="true">
+                {track.data.mark}
+              </span>
+              {track.data.name}
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+            </summary>
+            <ul class="switcher__menu">
+              {tracks.map((item) => (
+                <li>
+                  {item.data.status === "ready" ? (
+                    <a href={`/${item.id}/`} aria-current={item.id === track.id ? "page" : undefined}>
+                      <span class={`lwt-tile lwt-tile--sm ${tileClass(item.id)}`} aria-hidden="true">{item.data.mark}</span>
+                      {item.data.name}
+                    </a>
+                  ) : (
+                    <span>
+                      <span class={`lwt-tile lwt-tile--sm ${tileClass(item.id)}`} aria-hidden="true">{item.data.mark}</span>
+                      {item.data.name}
+                      <small>Coming soon</small>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
+      ) : (
+        <nav class="site-nav" aria-label="Main">
+          <a href="/#tracks">Tracks</a>
+          <a href="/tdd/" aria-current={path.startsWith("/tdd") ? "page" : undefined}>How TDD works</a>
+          <a href="/progress/" aria-current={path.startsWith("/progress") ? "page" : undefined}>Your progress</a>
+        </nav>
+      )
+    }
+    <span class="site-header__spacer"></span>
+    <button type="button" class="control control--muted" data-search-open aria-label={track ? `Search ${track.data.name}` : "Search"}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <span class="control__label">{track ? `Search ${track.data.name}` : "Search"}</span>
+      <kbd>/</kbd>
+    </button>
+  </div>
+</header>
+
+<script>
+  // Close the track switcher when focus or a click leaves it.
+  for (const switcher of document.querySelectorAll<HTMLDetailsElement>(".switcher")) {
+    document.addEventListener("click", (event) => {
+      if (switcher.open && !switcher.contains(event.target as Node)) switcher.open = false;
+    });
+    switcher.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && switcher.open) {
+        switcher.open = false;
+        switcher.querySelector("summary")?.focus();
+      }
+    });
+  }
+</script>

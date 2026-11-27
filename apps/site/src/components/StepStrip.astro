@@ -1,0 +1,65 @@
+---
+/**
+ * Progress through a chapter's steps, as TDD history: green for steps that
+ * made a failing test pass, blue for refactors, an outline for the current
+ * one. Filled in from this browser's progress by a small script.
+ */
+import type { ProgressChapter } from "@site/lib/tracks";
+
+interface Props {
+  chapter: ProgressChapter;
+}
+
+const { chapter } = Astro.props;
+const total = chapter.steps.length;
+---
+
+<section class="lwt-steps" aria-label="Chapter steps" data-step-strip>
+  <script is:inline type="application/json" set:html={JSON.stringify(chapter).replaceAll("<", "\\u003c")} />
+  <div class="lwt-steps__head">
+    <span class="lwt-steps__title" data-steps-title>{total} steps, each with an exercise</span>
+    <span class="lwt-steps__count" data-steps-count></span>
+  </div>
+  <ol>
+    {
+      chapter.steps.map((step, index) => (
+        <li data-step={step.id} data-kind={step.kind}>
+          <a href={`#step-${step.id}`} aria-label={`Step ${index + 1}: ${step.title}`} />
+        </li>
+      ))
+    }
+  </ol>
+  <p class="lwt-steps__note">Green steps made a failing test pass. Blue ones were refactors that stayed green.</p>
+</section>
+
+<script>
+  import { chapterProgress, PROGRESS_EVENT } from "../scripts/progress";
+  import type { ProgressChapter } from "../lib/tracks";
+
+  function render(strip: HTMLElement): void {
+    const chapter = JSON.parse(strip.querySelector("script")!.textContent!) as ProgressChapter;
+    const progress = chapterProgress(chapter);
+    const total = chapter.steps.length;
+
+    chapter.steps.forEach((step, index) => {
+      const item = strip.querySelector<HTMLElement>(`li[data-step="${step.id}"]`)!;
+      const link = item.querySelector("a")!;
+      const passed = progress.passed.has(step.id);
+      item.className = passed ? (step.kind === "refactor" ? "is-refactor" : "is-pass") : index === progress.currentIndex ? "is-current" : "";
+      link.setAttribute("aria-label", `Step ${index + 1}: ${step.title}${passed ? ", passed" : index === progress.currentIndex ? ", current" : ""}`);
+      if (index === progress.currentIndex) link.setAttribute("aria-current", "step");
+      else link.removeAttribute("aria-current");
+    });
+
+    strip.querySelector("[data-steps-title]")!.textContent = progress.current
+      ? `Step ${progress.currentIndex + 1} of ${total}: ${progress.current.title}`
+      : `All ${total} steps passed`;
+    const count = progress.passed.size;
+    strip.querySelector("[data-steps-count]")!.textContent = `${count} ${count === 1 ? "step" : "steps"} passed`;
+  }
+
+  for (const strip of document.querySelectorAll<HTMLElement>("[data-step-strip]")) {
+    render(strip);
+    document.addEventListener(PROGRESS_EVENT, () => render(strip));
+  }
+</script>

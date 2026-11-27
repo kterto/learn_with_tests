@@ -1,0 +1,8 @@
+id: go
+name: Go
+title: Learn Go with Tests
+mark: Go
+kind: language
+status: planned
+blurb: Interfaces, goroutines and the standard library, the Go way.
+parts: []

@@ -1,0 +1,93 @@
+---
+import Exercise from "@site/components/Exercise.astro";
+import TrackCard from "@site/components/TrackCard.astro";
+import Base from "@site/layouts/Base.astro";
+import { getTracks } from "@site/lib/tracks";
+
+const tracks = await getTracks();
+---
+
+<Base title="Learn with Tests" description="Learn a programming language one failing test at a time, then build real applications with it.">
+  <div class="container hero">
+    <div class="hero__copy">
+      <p class="eyebrow">Free and open source</p>
+      <h1 class="display-xl">Learn a language one failing test at a time.</h1>
+      <p class="lead">
+        Each chapter is a small problem, solved test-first. You meet each part of the language when a
+        test needs it, then build real applications with what you’ve learned.
+      </p>
+      <div class="actions">
+        <a class="lwt-btn lwt-btn--primary" href="/python/">Start with Python</a>
+        <a class="lwt-btn lwt-btn--secondary" href="#cycle">How it works</a>
+      </div>
+    </div>
+    <div class="hero__try">
+      <Exercise
+        title="Try it: greet someone by name"
+        dir="hello_world/v2"
+        starter="hello_world/v1/hello.py"
+        countsTowardsProgress={false}
+      />
+    </div>
+  </div>
+
+  <section class="band band--sunken" aria-labelledby="ways">
+    <div class="container section">
+      <div class="section__head">
+        <h2 id="ways">Two ways to follow along</h2>
+      </div>
+      <div class="cards" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr))">
+        <div class="panel">
+          <h3>In your browser</h3>
+          <p>Every exercise has an editor and a Run tests button. The language runs on the page, so there’s nothing to install and nothing leaves your machine.</p>
+          <p class="eyebrow">Good for: getting started, reading on the go</p>
+        </div>
+        <div class="panel">
+          <h3>On your machine</h3>
+          <p>Every step of every chapter is a folder in the repository. Work in your own editor and terminal, the way you will for real.</p>
+          <pre>uv run pytest</pre>
+        </div>
+      </div>
+      <p style="margin: 0; max-width: 44em; color: var(--ink-2)">Switch between them whenever you like. All the code you see has passed its tests, type checks and linting before it reached the page.</p>
+    </div>
+  </section>
+
+  <section id="tracks" class="band" aria-labelledby="tracks-title">
+    <div class="container section">
+      <div class="section__head">
+        <h2 id="tracks-title">Tracks</h2>
+        <p>Each track assumes you already program in some language, and teaches this one the way its own community writes it.</p>
+      </div>
+      <div class="cards">
+        {tracks.map((track) => <TrackCard track={track} />)}
+      </div>
+    </div>
+  </section>
+
+  <section id="cycle" class="band" aria-labelledby="cycle-title">
+    <div class="container section">
+      <div class="section__head">
+        <h2 id="cycle-title">The cycle you’ll repeat in every chapter</h2>
+        <p>Its three colours run through the whole site. When an exercise turns red, green or blue, this is what it means.</p>
+      </div>
+      <ol class="cycle">
+        <li style="--step-color: var(--red)">
+          <span>1 · Red</span>
+          <strong>Write a test, watch it fail</strong>
+          <span>Seeing it fail proves the test works, and the message tells you what to do next.</span>
+        </li>
+        <li style="--step-color: var(--green)">
+          <span>2 · Green</span>
+          <strong>Make it pass, simply</strong>
+          <span>Write the least code that passes. Now you have working software.</span>
+        </li>
+        <li style="--step-color: var(--blue)">
+          <span>3 · Refactor</span>
+          <strong>Improve it, stay green</strong>
+          <span>Tidy the code with the tests watching, so only its shape changes.</span>
+        </li>
+      </ol>
+      <p style="margin: 0"><a href="/tdd/">Read the short guide to TDD</a></p>
+    </div>
+  </section>
+</Base>

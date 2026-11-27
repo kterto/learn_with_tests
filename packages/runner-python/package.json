@@ -1,0 +1,19 @@
+{
+  "name": "@lpwt/runner-python",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@lpwt/runner-core": "0.1.0"
+  },
+  "devDependencies": {
+    "pyodide": "314.0.7"
+  }
+}

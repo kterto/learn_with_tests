@@ -1,0 +1,44 @@
+---
+import "@fontsource/literata/400.css";
+import "@fontsource/literata/400-italic.css";
+import "@fontsource/literata/600.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "@lpwt/design/tokens.css";
+import "@lpwt/design/components.css";
+import "@site/styles/site.css";
+import Search from "@site/components/Search.astro";
+import SiteFooter from "@site/components/SiteFooter.astro";
+import SiteHeader from "@site/components/SiteHeader.astro";
+import type { Track } from "@site/lib/tracks";
+
+interface Props {
+  title: string;
+  description: string;
+  /** The track this page belongs to: scopes the header, search and switcher. */
+  track?: Track;
+}
+
+const { title, description, track } = Astro.props;
+const fullTitle = title === "Learn with Tests" ? title : `${title} · Learn with Tests`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23161c26'/%3E%3Crect x='6' y='9' width='20' height='4' rx='1' fill='%23ef8577'/%3E%3Crect x='6' y='15' width='20' height='4' rx='1' fill='%236dcc95'/%3E%3Crect x='6' y='21' width='14' height='4' rx='1' fill='%236fa6dc'/%3E%3C/svg%3E" />
+  </head>
+  <body class="lwt-root" data-track={track?.id} data-track-name={track?.data.name}>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <SiteHeader track={track} />
+    <main id="main">
+      <slot />
+    </main>
+    <SiteFooter />
+    <Search />
+  </body>
+</html>

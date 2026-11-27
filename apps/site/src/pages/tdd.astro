@@ -1,0 +1,31 @@
+---
+import Base from "@site/layouts/Base.astro";
+---
+
+<Base title="How TDD works" description="The red, green, refactor cycle every chapter follows, and why each step matters.">
+  <div class="container" style="padding-block: var(--space-8)">
+    <article class="prose" style="max-width: var(--measure)">
+      <p class="eyebrow">A short guide</p>
+      <h1 class="display">How TDD works</h1>
+      <p class="lead">Test-driven development is a loop of three small steps. Every chapter in every track follows it, and the site’s colours follow it too.</p>
+
+      <h2 style="border-top: var(--strip) solid var(--red); padding-top: var(--space-4)">1. Red: write a test, watch it fail</h2>
+      <p>Start by writing a test for the behaviour you want, then run it before writing any code. It should fail, and the failure message should tell you clearly what’s missing.</p>
+      <p>This step catches two problems early. A test you’ve never seen fail might be passing by accident, so it proves nothing. And a confusing failure message will cost you time later, when the test breaks for real.</p>
+
+      <h2 style="border-top: var(--strip) solid var(--green); padding-top: var(--space-4)">2. Green: make it pass, simply</h2>
+      <p>Write the smallest amount of code that makes the test pass. Hard-coding a value is fine if it does the job: the next test will force you to do better. The point is to get back to working software quickly.</p>
+
+      <h2 style="border-top: var(--strip) solid var(--blue); padding-top: var(--space-4)">3. Refactor: improve it, stay green</h2>
+      <p>Now tidy up. Rename things, remove duplication, make the code say what it means. Run the tests after every change. Because they pass before and after, you know you changed the code’s shape and not its behaviour.</p>
+
+      <h2>Why work this way</h2>
+      <p>Each step is small, so you’re never far from working code. The tests describe what the code does, so they double as documentation. And because refactoring is safe, the code stays easy to change as it grows.</p>
+      <p>It can feel slow at first. It’s what lets you take small, safe steps, and that’s what makes you fast once the problems get harder.</p>
+
+      <h2>In this book</h2>
+      <p>Exercises show the cycle as a coloured strip along their top edge: red while a test fails, green when everything passes, blue when you’ve refactored and stayed green. A chapter’s step strip records the same history as you work through it.</p>
+      <p><a class="lwt-btn lwt-btn--primary" href="/python/">Start with Python</a></p>
+    </article>
+  </div>
+</Base>

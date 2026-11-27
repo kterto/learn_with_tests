@@ -1,0 +1,113 @@
+---
+/**
+ * Site search, backed by Pagefind's index of chapter pages (built after
+ * `astro build`). On a track's pages it searches that track by default.
+ */
+---
+
+<dialog class="search" aria-label="Search">
+  <form method="dialog" role="search">
+    <div class="search__bar">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <label class="sr-only" for="search-input">Search chapters</label>
+      <input id="search-input" type="search" placeholder="Search chapters" autocomplete="off" />
+      <button type="submit" class="lwt-btn lwt-btn--secondary lwt-btn--sm" value="close">Close</button>
+    </div>
+    <label class="search__scope" hidden>
+      <input type="checkbox" checked data-search-scope />
+      <span>Only this track</span>
+    </label>
+    <ul class="search__results" aria-live="polite"></ul>
+    <p class="search__empty">Type to search the chapters.</p>
+  </form>
+</dialog>
+
+<script>
+  interface PagefindResult {
+    data(): Promise<{ url: string; excerpt: string; meta: { title?: string } }>;
+  }
+  interface Pagefind {
+    search(term: string, options?: { filters?: Record<string, string> }): Promise<{ results: PagefindResult[] }>;
+  }
+
+  const dialog = document.querySelector<HTMLDialogElement>("dialog.search")!;
+  const input = dialog.querySelector<HTMLInputElement>("input[type=search]")!;
+  const list = dialog.querySelector<HTMLUListElement>(".search__results")!;
+  const empty = dialog.querySelector<HTMLParagraphElement>(".search__empty")!;
+  const scope = dialog.querySelector<HTMLLabelElement>(".search__scope")!;
+  const scoped = dialog.querySelector<HTMLInputElement>("[data-search-scope]")!;
+  const track = document.body.dataset.track;
+
+  if (track) {
+    scope.hidden = false;
+    scope.querySelector("span")!.textContent = `Only ${document.body.dataset.trackName}`;
+  }
+
+  let pagefind: Promise<Pagefind | null> | undefined;
+  function load(): Promise<Pagefind | null> {
+    const url = "/pagefind/pagefind.js";
+    pagefind ??= import(/* @vite-ignore */ url).catch(() => null);
+    return pagefind;
+  }
+
+  let latest = 0;
+  async function search(): Promise<void> {
+    const term = input.value.trim();
+    const ticket = ++latest;
+    if (!term) {
+      list.replaceChildren();
+      empty.textContent = "Type to search the chapters.";
+      empty.hidden = false;
+      return;
+    }
+    const engine = await load();
+    if (ticket !== latest) return;
+    if (!engine) {
+      empty.textContent = "Search is available on the built site (npm run build, then npm run preview).";
+      empty.hidden = false;
+      return;
+    }
+    const filters = track && scoped.checked ? { track } : undefined;
+    const { results } = await engine.search(term, { filters });
+    const pages = await Promise.all(results.slice(0, 8).map((result) => result.data()));
+    if (ticket !== latest) return;
+
+    list.replaceChildren(
+      ...pages.map((page) => {
+        const link = document.createElement("a");
+        link.href = page.url;
+        const title = document.createElement("strong");
+        title.textContent = page.meta.title ?? page.url;
+        const excerpt = document.createElement("span");
+        // Pagefind's excerpt is our own page text with <mark> around matches.
+        excerpt.innerHTML = page.excerpt;
+        link.append(title, excerpt);
+        const item = document.createElement("li");
+        item.append(link);
+        return item;
+      }),
+    );
+    empty.textContent = "Nothing found. Try another word.";
+    empty.hidden = pages.length > 0;
+  }
+
+  function open(): void {
+    if (!dialog.open) dialog.showModal();
+    input.select();
+    void load();
+  }
+
+  input.addEventListener("input", () => void search());
+  scoped.addEventListener("change", () => void search());
+  for (const button of document.querySelectorAll("[data-search-open]")) {
+    button.addEventListener("click", open);
+  }
+  document.addEventListener("keydown", (event) => {
+    const target = event.target as HTMLElement;
+    const typing = target.closest("input, textarea, [contenteditable=true], .cm-editor");
+    if (event.key === "/" && !typing && !dialog.open) {
+      event.preventDefault();
+      open();
+    }
+  });
+</script>
